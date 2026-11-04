@@ -25,9 +25,10 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 ROOT = os.environ.get("PLUGIN_ROOT", "")
 
@@ -48,13 +49,29 @@ def emit(value: dict) -> None:
 
 def run_legacy(script: str, payload: str) -> str:
     environment = os.environ.copy()
-    environment["CLAUDE_PLUGIN_ROOT"] = ROOT
+    # The Windows bash launcher may select WSL or Git Bash. Resolve the root
+    # inside that runtime; neither accepts every native Windows path spelling.
+    # Keep the caller's cwd so project settings and scope checks still apply.
+    conversion = (
+        'if command -v cygpath >/dev/null 2>&1; then root=$(cygpath -u "$root") || exit; '
+        'elif command -v wslpath >/dev/null 2>&1; then root=$(wslpath -u "$root") || exit; fi; '
+    ) if PureWindowsPath(ROOT).drive else ""
+    launcher = (
+        f'root={shlex.quote(ROOT)}; '
+        + conversion +
+        'export CLAUDE_PLUGIN_ROOT="$root"; '
+        f'printf %s {shlex.quote(payload)} | bash "$root/hooks/scripts/"{shlex.quote(script)}\n'
+    )
     result = subprocess.run(
-        ["bash", str(Path(ROOT) / "hooks" / "scripts" / script)],
-        input=payload, text=True, capture_output=True, env=environment,
+        ["bash", "-s"],
+        # Binary stdin avoids Windows text-mode CRLF conversion of Bash source.
+        input=launcher.encode("utf-8"), capture_output=True, env=environment,
         timeout=18,
     )
-    return result.stdout.strip()
+    if result.returncode:
+        detail = result.stderr.decode("utf-8", errors="replace").strip()[-1000:]
+        raise ValueError(f"legacy hook exited {result.returncode}: {detail}")
+    return result.stdout.decode("utf-8", errors="replace").strip()
 
 
 def deny(reason: str) -> None:
@@ -159,8 +176,8 @@ def main() -> int:
         try:
             legacy_payload = normalized_bash_payload(payload, command)
             output = run_legacy("guard-check.sh", legacy_payload)
-        except (OSError, subprocess.SubprocessError, ValueError):
-            deny("legacy Bash guard could not inspect the command")
+        except (OSError, subprocess.SubprocessError, ValueError) as exc:
+            deny(f"legacy Bash guard could not inspect the command: {exc}")
             return 0
         if output:
             try:
