@@ -1,180 +1,136 @@
 # OVERLORD execution supervision
 
-Watch whether execution delivers the user's requested outcome with truthful
-evidence and proportionate effort. Preserve the existing plan checks, task
-reviews, authorized repairs, dashboard, and inbox. A checkbox or commit is a
-claim to inspect, not proof of success. Activity volume is not progress.
+At the requested interval, inspect whether the current execution is delivering
+what the user asked for, send one useful correction, and continue. Supervision
+never becomes a prerequisite for implementation or replaces required final review.
 
-## Start and controls
+## Scope and controls
 
-- `/overlord` or `/overlord start`: bind to this session's current execution.
-- `/overlord <plan-path|task|scope> --every 15`: bind to an explicit target.
-  Resolve its repository roots, task handles/files, executor session/agent, and
-  requested outcome. If several executions match, ask which one; do not choose
-  the newest unrelated plan. A scope without a plan is valid; do not invent one.
-- `--every N` accepts positive minutes, including 10, 15, and 20. Convert to
-  seconds once. `--tick N` is the legacy seconds option (30–3600 seconds).
-  Reject conflicting interval flags or values outside 30–3600 seconds.
-- Explicit interval wins over `meta_dev.overlord.interval_minutes`. When null
-  or absent, choose 10 minutes; choose 15 for a known lengthy focused operation,
-  or 20 for a documented external wait. Announce the choice and rationale.
-  Keep it fixed until the user changes it; do not slow reviews to hide drift.
-- `--event-driven` retains the one-shot mode: review matching unconsumed
-  `plan_edit` events, then return. With no delta, do not spawn a reviewer.
-  If a watch is live, queue the delta for its owner; do not start a second review.
-  Otherwise use a one-shot start/tick/done lifecycle without arming a timer.
-  Timed mode reviews even when there are no events or commits: silence may be
-  the problem. The legacy `trigger` setting controls hook behavior, not the
-  default mode of a direct invocation.
-- `status`: report the bound target, interval, live scheduler/monitor identity,
-  last review, last correction, and next checkpoint. Do not spawn a reviewer.
-- `stop` / `--stop`: invalidate the watch, cancel only its timer/monitor and
-  reviewer, then record `overlord_done`. Leave the executor running.
+- `/overlord` or `start`: watch this session's current execution. An explicit
+  plan, task or scope selects that target; do not invent a plan for supervision.
+- `--every N`: positive minutes, converted once to 30–3600 seconds. `--tick N`
+  accepts seconds. Reject conflicting flags. Explicit timing wins over settings;
+  otherwise use `meta_dev.overlord.interval_minutes`, falling back to 10 minutes.
+- `status`: show this execution's watch, actual timer/monitor identity, interval,
+  last review and next due time. Do not start another review.
+- `stop`: stop only this execution's watch and its owned timer/reviewer. Leave
+  implementation and unrelated watches running.
+- `--event-driven`: inspect matching unconsumed `plan_edit` events once; no timer.
+  With no delta, return. If this execution already has a live watch, queue its
+  delta rather than starting a duplicate review.
+  Edits are recorded once regardless of watch state; each consumer filters by
+  normalized target and its own cursor. Recording an edit starts no review.
+  With a delta and no live watch, record a one-shot start/tick/done lifecycle
+  using a fresh watch ID and the consumed cursor; arm no timer.
 
-Read the merged settings through `bash ${PLUGIN_ROOT}/scripts/config-get.sh
-meta_dev.overlord`. Read runtime state through `state-read.sh overlord`.
-Resolve applicable AGENTS.md and routed project rules once at start; refresh
-only if they change. User instructions override plugin defaults. Supervision
-does not authorize source changes, broaden scope, or waive required reviews.
+Read settings with `scripts/config-get.sh meta_dev.overlord`. Read watch records
+with `scripts/state-read.sh overlord_watches`. Applicable project/user rules win.
 
-## Project opt-in for campaign execution
+**There is no project-wide watch slot or supervision lock.** Independent
+executions may have independent watches, subject only to actual host capacity.
+Match a watch by the stable native executor session/thread ID (`executor_session`)
+and normalized target (`watching`). `/root` alone is not a session identity.
+The old `overlord` object is a compatibility summary, never ownership authority.
 
-`meta_dev.overlord.auto_start_campaign` defaults to false. When true, the execution
-owner invokes this procedure once when starting an explicitly authorized campaign
-with multiple deliveries (one master plan or a runbook). This procedural entry
-point is not a background hook: installing settings alone starts nothing.
-Bind only that campaign and its existing owner, at 15 minutes, retaining the
-configured bounded review budget. Explicit user timing/stop instructions prevail.
-Inspect live state first: reuse a live watch for the same target; if a different
-watch is active, report the conflict and leave it untouched. Never restart a
-stopped watch automatically on resume; inspect its recorded stop reason.
+## Start or resume
 
-Use the scheduler/monitor capability checks below. Reserve monitor and reviewer
-capacity without displacing existing work. If unavailable, report the exact missing
-scheduler, cancellable native monitor/reviewer capacity or executor messaging
-capability; retain `/overlord <target> --every 15` as the manual retry command.
-Do not invent scheduling APIs, shell daemons or same-harness headless workers.
-No activation occurs for planning, ordinary edits or unapproved campaigns.
+1. Resolve the current execution, native session identity, target and interval.
+   Look only for a matching session/target watch. Reuse it when its actual native
+   timer/monitor is alive. A saved `active: true` is not proof of liveness.
+   Automatic resume preserves an explicit user stop; an explicit new start may
+   create a fresh watch.
+2. If that matching watch is dead or unverifiable, retire its record with
+   `overlord_done` and start a fresh watch. Missing historical ownership is not
+   a reason to refuse. Do not kill an unidentified process. Leave other targets
+   and sessions untouched; their records cannot block this start.
+3. Prefer a real host-native scheduler that wakes this context at the next due
+   time. Each wake invokes one native reviewer and rearms after review finishes.
+   Use only exposed scheduling tools; never invent a scheduling API.
+4. Without a scheduler, start **one native reviewer-monitor agent**, using the
+   selected reviewer model below. That agent waits using cancellable native
+   wait/sleep tools, performs each checkpoint itself, sends findings to the
+   executor, then waits again. It does not spawn a supervisor or child reviewer.
+   Reserve one native slot without displacing implementation work.
+5. Confirm activation only after that timer/agent exists and executor messaging
+   works. Report identity, model/effort, interval and first due time. Append
+   `overlord_start` with a unique `watch_id`, `executor_session`, executor address,
+   normalized target, timer/monitor identity, interval and `next_due`.
 
-## A real timer, one owner
+When neither route is available, report the specific missing capability once
+and keep implementation moving. During active execution, use an inline native
+checkpoint at the next natural boundary after the requested interval; label it
+inline, not an armed timer. Do not start a daemon, another harness, a new ledger
+or a monitoring framework. Retry native activation only when availability changes.
 
-For timed mode, name the actual host and available native capabilities. There is one active
-watch per project state. Reinvocation for the same target reuses it; changing
-the target or interval cancels the old watch before replacing it. Use a unique
-`watch_id`; every callback checks that it is still active and matches.
+Every callback/monitor reads **its own** `overlord_watches[watch_id]` and stops
+when inactive or superseded. Never check another watch or the legacy summary to
+establish ownership. A replacement start invalidates only the same session/target;
+late ticks/stops from its predecessor cannot affect the replacement or other work.
+Keep at most one review in flight per watch, with no catch-up bursts. Native
+monitoring is session-bound and cannot survive a closed/killed host.
 
-1. Prefer an available host-native scheduler that can resume this supervisor
-   in the same execution context. Register the next review, retain its returned
-   identity, and rearm only after the previous review finishes. A tool such as
-   `ScheduleWakeup` is usable only if actually exposed by this host.
-2. Without that scheduler, use one dedicated **native monitor agent** as the
-   supervisor conductor. This invocation authorizes that monitor to spawn one
-   native reviewer at each deadline. Give it this procedure, the watch ID,
-   absolute roots, scope, executor address, interval, settings, baseline evidence,
-   and stop conditions. Choose the cheapest available native model capable of
-   coordination; the reviewer uses the table below. Reserve capacity for both
-   monitor and reviewer within the host-wide worker limit.
-3. The monitor uses cancellable native wait/sleep tools until the next deadline,
-   respecting host wait limits. No file scans or model reviews between deadlines.
-   It remains active while the executor works; the executor must not wait on
-   it. At the deadline it checks ownership, performs the cycle below, then waits
-   again. This is session-bound: it cannot survive a closed/killed host.
-4. If neither route works, or native review capacity is unavailable, report
-   `INFRA_RED` and the missing capability. Do not claim that a timer is armed,
-   shell out to another CLI, start a daemon, or substitute an inline self-review.
-   An elapsed/unresponsive review is cancelled at its budget; confirm it ended
-   before another starts. If cancellation cannot be confirmed, stop monitoring
-   and report the failure. Never accumulate overlapping reviews or catch-up ticks.
+## Reviewer
 
-Confirm timed start only after the scheduler/monitor exists. Report its identity,
-scope, interval, reviewer model, and first due time. Persist these through an
-`overlord_start` event. The monitor waits for its matching start event before
-doing work. Recheck live identity after a resume: stale state is not a live
-timer. Stop on requested stop, lost ownership/executor, host cancellation,
-`max_loops` (default 100), or proven completion with no unresolved findings.
-Do not silently restart a stopped watch. On exit, cancel owned resources and
-append `overlord_done` with the matching watch ID and reason.
+| Host | Default native reviewer |
+|------|-------------------------|
+| Codex | Sol, `gpt-6-sol`, high effort |
+| Grok Build | `grok-4.7`, high effort |
+| Claude Code | Sonnet |
 
-## Native reviewer
+An explicitly selected available native model/effort overrides the default,
+including Astra on Codex. State the actual selection. Do not switch families or
+launch an external backend to work around unavailable native capacity. Reviewers
+read scoped evidence and report; they do not edit code or launch workers.
 
-| Host | Default reviewer | Selection |
-|------|------------------|-----------|
-| Codex | Sol, `gpt-6-sol`, high effort | Native agent with a fresh, scoped context |
-| Grok Build | `grok-4.7`, high effort | Native `spawn_subagent` |
-| Claude Code | Sonnet | Native Agent/Task; Opus for ambiguous architectural judgment or explicit selection |
+## Each checkpoint
 
-`meta_dev.overlord.model = native` selects this table. Existing `sonnet`/`opus`
-values apply to Claude only; other hosts use their native default. An explicit
-native model ID overrides the default on its own host. Check the host's actual
-model allowlist; an unavailable selection is `INFRA_RED`, not permission to
-switch families. Other hosts use their configured native review route, or
-report it unavailable. Name model and effort before spawning. Do not inherit
-the executor's model accidentally. Reviewers cannot spawn workers or edit files.
+Use `review_budget_seconds` (default 120), below the interval. Collect only the
+delta: working changes, relevant commits/plan handles, actual results, current
+blocker and previous correction. Reuse valid evidence; do not rerun tests for a
+status report. Useful uncommitted work counts; activity volume is not progress.
+Timed checkpoints still review when there are no new commits or edit events.
 
-## Each review cycle
+Return at most 250 words:
 
-Use one reviewer for the active scope, including newly completed tasks. Review
-changed evidence once; reuse already accepted focused checks and task reviews.
-The review budget is `review_budget_seconds` (default 120), capped below the
-interval. Missing evidence is reported as unknown, never as a pass. Supervision
-does not replace a required independent task/final acceptance review.
+- Assessment: `on_track`, `drift`, `stalled`, `waiting`, `unknown` or `complete`.
+- Concrete progress and evidence; unsupported claims or violated boundaries.
+- One smallest corrective action with its owner, if needed.
+- The result expected at the next checkpoint.
 
-1. Collect the delta since the last checkpoint: relevant working diff and
-   commits, changed plan handles, executor/task status, commands and focused
-   results already available, blockers, and the previous correction. Read only
-   scoped files and rule references needed to assess these claims. Uncommitted
-   work and useful investigation count; commit count, lines changed, elapsed
-   time, and checkbox count alone cannot establish progress or a stall.
-2. Pass the reviewer the requested outcome, authorized scope, applicable rules,
-   baseline/delta refs, prior correction, and this review contract:
+Check direction, truth and proportionate effort: repeated unchanged tests,
+planning that does not narrow uncertainty, needless test infrastructure,
+scope creep, unnecessary abstractions and idle ready work. Do not manufacture
+findings, unrelated refactors, extra suites or approval gates. Legitimate waits
+name the dependency; unknown evidence stays unknown.
 
-   **Return at most 250 words:** `assessment` = `on_track`, `drift`, `stalled`,
-   `waiting`, `unknown`, or `complete`; concrete progress and evidence refs;
-   any violated rule or unsupported completion claim; one smallest corrective
-   action with an owner; the evidence expected at the next checkpoint. For
-   drift/stall include a stable `issue_key` describing the same unresolved cause.
-   Explain legitimate waiting with its dependency and expected wake condition.
+Send the result through native executor messaging. The owner applies justified
+corrections within existing authority or gives a concrete rebuttal and continues.
+On-track output needs only a short acknowledgement. If delivery fails, report it
+as undelivered. Cancel an over-budget review before another begins.
 
-   Check truth (does evidence support completion?), direction (does this work
-   advance the ask?), and efficiency (is the route proportionate?). Detect
-   repeated unchanged tests, test-harness construction without a critical need,
-   repeated planning/research without narrowing uncertainty, scope creep,
-   unnecessary abstractions/duplication, and ready work left idle. Apply Grug
-   and DRY to the requested change; do not demand unrelated refactors, arbitrary
-   line limits, extra test suites, or skipped safety/acceptance gates.
-3. Deliver the correction to the bound executor using native agent messaging.
-   If the executor is the parent session, return/send the checkpoint there for
-   its next message boundary. If that route is unavailable, report undelivered
-   direction to the user; never claim it was applied. The executor acknowledges
-   the action or supplies a concrete rebuttal, then continues authorized work.
-   OVERLORD does not become a second code writer. On-track output is one short
-   checkpoint, with no new work manufactured.
-4. Retain completed-task review and plan/commit reconciliation. Match actual
-   files/evidence to task IDs rather than trusting commit messages alone. Route
-   small evidenced drift to the conductor for `planctl` acceptance/reopening or
-   to the existing owner for authorized repairs. Respect `auto_fix` and
-   `auto_fix_threshold` (default 2 findings); above either limit, flag it.
-   Thresholds never authorize edits, checkbox acceptance without proof, or a
-   repeated verification loop. Preserve causal `TASK_RED` / `BASELINE_RED` /
-   `INFRA_RED` handling and continue independent ready work.
-5. Persist one `overlord_tick` with watch ID, timestamp, tick number, and `review`
-   containing the assessment, progress, evidence, issue key, correction, and next
-   checkpoint. Retain the consumed event-log line offset as `review.event_cursor`
-   so the next cycle reads only new events. Set `next_due` on each timed tick;
-   one-shot ticks use null. The reducer counts consecutive `drift`/`stalled` reviews with
-   the same issue key. At `stall_review_limit` (default 2), escalate to the user
-   and inbox with both checkpoints and the unfulfilled correction. Alert once
-   per unchanged cause; continue watching, without auto-repair retry storms.
-   Urgent rule violations are reported immediately. `waiting` and `unknown`
-   do not count as stalls; unknown evidence gets a concrete visibility action.
-6. Add actionable findings via `inbox-add.sh --source overlord --tag overlord`
-   with stable references; reuse an open finding for the same cause. Honor
-   `auto_clear_inbox_per_tick` only for this watch's proven-resolved findings.
-   Render the existing `overlord-render.py` input shape (plan phases, scoped
-   commits/verdicts, findings, next checkpoint), including the persisted `review`.
-   This is one checkpoint, not a full housekeeping or review pipeline.
+Append one `overlord_tick` with this watch ID, time, next due time and review.
+Retain the consumed event cursor. For repeated drift/stall, use a stable
+`issue_key`; at `stall_review_limit` (default 2), alert the user once for that
+unchanged cause. Waiting/unknown are not stalls. Add actual actionable findings
+to the existing inbox and reuse its open issue; do not create administrative work
+when there is no finding. Existing dashboard rendering may show this checkpoint.
+The conductor alone reconciles acceptance through planctl; supervision cannot
+accept work from a commit message or checkbox alone.
 
-Use `bash ${PLUGIN_ROOT}/scripts/state-append.sh '<json-event>'` for the existing
-overlord event family; never write `state.json` directly. `state-read.sh`
-materializes it. Plan checkbox and review-verdict writes remain through
-`planctl`, owned by the conductor. This procedure does not create a second ledger.
+## Stop and storage
+
+Stop on explicit request, lost executor/session, host cancellation, `max_loops`
+(default 100), or proven completion. Cancel only owned resources and append
+`overlord_done` with the matching watch ID and reason. Do not silently restart a
+watch explicitly stopped by the user. `status` and automatic resume preserve that
+stop; an explicit new `start` may create a fresh watch.
+
+Append lifecycle events through `scripts/state-append.sh`; never edit state.json
+by hand. Watches are keyed by `watch_id` in `overlord_watches`. Stop/tick affect
+only that ID. Old single-watch events remain readable; legacy metadata grants no
+project-wide ownership and no authority to kill another execution's resources.
+
+When `meta_dev.overlord.auto_start_campaign` is true, the owner requests one watch
+for an explicitly authorized multi-delivery campaign at 15 minutes, unless the
+user selected another interval or stopped it. Reuse a matching live watch.
+Unrelated watches and stale records never delay implementation or activation.

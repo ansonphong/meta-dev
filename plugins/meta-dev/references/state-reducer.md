@@ -7,14 +7,21 @@ Event sourcing pattern. `state.events.jsonl` = append-only log. `state.json` = m
 | Event | Fields | Effect |
 |-------|--------|--------|
 | `commit` | sha, message, time | Prepend to recent_commits (cap 50) |
-| `overlord_start` | watching, mode, model, auto_fix, watch_id, interval_seconds, scheduler_id, monitor_id, executor, next_due | Start one watch; reset review and stalled_ticks |
-| `overlord_tick` | watch_id, time, tick_n, next_due, review | For the active matching watch, retain review and count consecutive drift/stalled reviews for the same issue_key |
+| `overlord_start` | watching, executor_session, mode, model, auto_fix, watch_id, interval_seconds, scheduler_id, monitor_id, executor, next_due | Start an independent watch; replace only the same executor session and target |
+| `overlord_tick` | watch_id, time, tick_n, next_due, review | For the active matching watch ID, retain review and count consecutive drift/stalled reviews for the same issue_key |
 | `overlord_done` | watch_id, reason | Stop the matching watch and clear next_due |
 | `session_start` | session_id, plan | Append to active_sessions |
 | `session_end` | session_id | Remove from active_sessions |
 | `meta_execute_start` | plan | Append to meta_execute_runs |
 | `meta_execute_end` | plan, status | Update run status |
 | `sweep_action` | action | Append to sweep_log (cap 100) |
+
+Watch authority is `overlord_watches`, keyed by watch ID. The `overlord` object
+remains a last-started compatibility summary; it is never a mutex or liveness
+check. Legacy records are imported without claiming other sessions. Starts for
+unrelated targets/executors coexist. A replacement invalidates only its matching
+session/target; late ticks/stops cannot affect it. Native timer/agent liveness is
+checked by the host, not inferred from saved metadata.
 
 ## History-only events (NOT folded)
 

@@ -3,6 +3,7 @@
 import json
 import os
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -53,7 +54,17 @@ def load_base() -> dict:
             "last_updated": "", "active_sessions": [], "sweep_log": [],
             "overlord": {"active": False, "watching": None, "mode": None, "model": None,
                          "auto_fix": None, "tick_n": 0, "last_review": None, "tasks_reviewed": 0},
+            "overlord_watches": {},
             "meta_dev_runs": [], "meta_execute_runs": [], "recent_commits": []}
+
+
+def watch_registry(state: dict) -> dict:
+    """Keep independent watches; the legacy summary is never a project lock."""
+    watches = state.setdefault("overlord_watches", {})
+    legacy = state.get("overlord", {})
+    if legacy.get("watch_id") and legacy["watch_id"] not in watches:
+        watches[legacy["watch_id"]] = dict(legacy)
+    return watches
 
 
 def fold(state: dict, event: dict) -> dict:
@@ -68,7 +79,19 @@ def fold(state: dict, event: dict) -> dict:
         state["recent_commits"] = commits[:50]  # cap
 
     elif event_type == "overlord_start":
-        state["overlord"] = {
+        watch_id = event.get("watch_id")
+        if not watch_id:
+            return state
+        watches = watch_registry(state)
+        session = event.get("executor_session")
+        # A replacement invalidates callbacks only for this execution/target.
+        # Legacy records without a session cannot claim unrelated executions.
+        for previous in watches.values():
+            if (session and previous.get("executor_session") == session
+                    and previous.get("watching") == event.get("watching")):
+                previous["active"] = False
+                previous["next_due"] = None
+        watch = {
             "active": True,
             "watching": event.get("watching"),
             "mode": event.get("mode"),
@@ -82,14 +105,17 @@ def fold(state: dict, event: dict) -> dict:
             "scheduler_id": event.get("scheduler_id"),
             "monitor_id": event.get("monitor_id"),
             "executor": event.get("executor"),
+            "executor_session": session,
             "next_due": event.get("next_due"),
             "review": {},
             "stalled_ticks": 0,
         }
+        watches[watch_id] = watch
+        state["overlord"] = watch  # Compatibility summary, not watch authority.
 
     elif event_type == "overlord_tick":
-        ol = state["overlord"]
-        if not ol.get("active") or event.get("watch_id") != ol.get("watch_id"):
+        ol = watch_registry(state).get(event.get("watch_id"))
+        if not ol or not ol.get("active"):
             return state
         review = event.get("review", {})
         previous = ol.get("review", {})
@@ -102,12 +128,17 @@ def fold(state: dict, event: dict) -> dict:
         ol["tick_n"] = event.get("tick_n", ol["tick_n"] + 1)
         ol["last_review"] = event.get("time", now)
         ol["next_due"] = event.get("next_due")
+        if state.get("overlord", {}).get("watch_id") == ol.get("watch_id"):
+            state["overlord"] = ol
 
     elif event_type == "overlord_done":
-        ol = state["overlord"]
-        if event.get("watch_id") == ol.get("watch_id"):
+        ol = watch_registry(state).get(event.get("watch_id"))
+        if ol and ol.get("active"):
             ol["active"] = False
             ol["next_due"] = None
+            ol["reason"] = event.get("reason")
+            if state.get("overlord", {}).get("watch_id") == ol.get("watch_id"):
+                state["overlord"] = ol
 
     elif event_type == "session_start":
         sessions = state.setdefault("active_sessions", [])
@@ -149,6 +180,7 @@ def fold(state: dict, event: dict) -> dict:
 
 def main():
     state = load_base()
+    watch_registry(state)
     if not os.path.exists(EVENTS_FILE):
         json.dump(state, sys.stdout, indent=2)
         return
@@ -165,9 +197,10 @@ def main():
                 continue
 
     # Atomic write
-    tmp = STATE_FILE + ".tmp"
     os.makedirs(STATE_DIR, exist_ok=True)
-    with open(tmp, "w") as f:
+    with tempfile.NamedTemporaryFile(mode="w", dir=STATE_DIR,
+                                     prefix=".state-", suffix=".tmp", delete=False) as f:
+        tmp = f.name
         json.dump(state, f, indent=2)
     os.replace(tmp, STATE_FILE)
 

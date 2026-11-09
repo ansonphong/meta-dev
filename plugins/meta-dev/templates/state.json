@@ -5,6 +5,7 @@
   "last_updated": "{{DATE}}",
   "active_sessions": [],
   "sweep_log": [],
+  "overlord_watches": {},
   "overlord": {
     "active": false,
     "watching": null,

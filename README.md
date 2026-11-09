@@ -484,10 +484,12 @@ plugin root/
 `/overlord` watches the current execution, normally every 10 minutes.
 Use `/overlord plans/example.md --every 15`, `--every 20`, or the legacy
 `--tick 900` (seconds) to set a target and interval. `/overlord status` shows the
-watch and `/overlord stop` ends supervision without stopping execution.
+watch and `/overlord stop` ends only that execution’s supervision. Independent
+executions have independent watches; stale metadata never locks the project.
 Reviews use native Sol on Codex, Grok 4.7 on Grok Build, and Sonnet/Opus on
-Claude Code. Monitoring needs a real host scheduler or a running native monitor
-agent; the latter lasts only while the session runs. See
+Claude Code. Monitoring needs a real host scheduler or a running native
+reviewer-monitor agent; the latter uses one slot and lasts only while the session
+runs. If scheduling is unavailable, inline checkpoints keep execution moving. See
 [OVERLORD supervision](plugins/meta-dev/references/overlord-supervision.md).
 
 ### Development Lifecycle

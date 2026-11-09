@@ -6,8 +6,8 @@ set -euo pipefail
 #
 # Two independent passes:
 #   (a) OVERLORD WATCH: on ``*plans/*plan*.md`` edits, emit a ``plan_edit``
-#       event when the overlord is actively watching the path (event-driven
-#       review cycle). Narrow — ``_runbook-*.md`` and ``meta-runbook.md`` are
+#       event for timed or later one-shot reviews, independent of watch state.
+#       Narrow — ``_runbook-*.md`` and ``meta-runbook.md`` are
 #       excluded by design.
 #   (b) SINGLE-FILE SYNC (M3b): on ALL ``plans/**`` edits (plans/runbooks/
 #       ledgers), sync the index via ``planctl sync --file <F>`` (~10-30ms) so
@@ -47,18 +47,10 @@ if [ -f "$PLUGIN_ROOT/scripts/planctl.sh" ]; then
   bash "$PLUGIN_ROOT/scripts/planctl.sh" sync --file "$PATH_EDITED" >/dev/null 2>&1 || true
 fi
 
-# ── (a) Overlord watch — narrow ``*plan*.md`` matcher. ─────────────────────
+# ── (a) Overlord event source — consumers filter by target and cursor. ────
 case "$PATH_EDITED" in
   *plans/*plan*.md)
-    OVERLORD_WATCHING=$(bash "$PLUGIN_ROOT/scripts/state-read.sh" overlord.watching 2>/dev/null || echo "")
-    if [ -n "$OVERLORD_WATCHING" ] && [ "$OVERLORD_WATCHING" != "null" ]; then
-      case "$PATH_EDITED" in
-        *"$OVERLORD_WATCHING"*)
-          bash "$PLUGIN_ROOT/scripts/state-append.sh" \
-            "{\"event\":\"plan_edit\",\"plan\":\"$PATH_EDITED\"}" 2>/dev/null || true
-          echo "meta-dev: overlord trigger — plan edited ($(basename "$PATH_EDITED")), review queued"
-          ;;
-      esac
-    fi
+    EVENT=$(jq -cn --arg plan "$PATH_EDITED" '{event:"plan_edit",plan:$plan}')
+    bash "$PLUGIN_ROOT/scripts/state-append.sh" "$EVENT" 2>/dev/null || true
     ;;
 esac

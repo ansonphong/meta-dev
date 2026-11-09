@@ -20,7 +20,13 @@
         }
       }
     },
+    "overlord_watches": {
+      "type": "object",
+      "description": "Independent watches keyed by watch_id; no project-wide lock.",
+      "additionalProperties": { "$ref": "#/properties/overlord" }
+    },
     "overlord": {
+      "description": "Last-started compatibility summary; never watch authority.",
       "type": "object",
       "properties": {
         "active": { "type": "boolean" },
@@ -36,6 +42,8 @@
         "scheduler_id": { "type": ["string", "null"] },
         "monitor_id": { "type": ["string", "null"] },
         "executor": { "type": ["string", "null"] },
+        "executor_session": { "type": ["string", "null"] },
+        "reason": { "type": ["string", "null"] },
         "next_due": { "type": ["string", "null"] },
         "review": { "type": "object" },
         "stalled_ticks": { "type": "integer", "minimum": 0 }
