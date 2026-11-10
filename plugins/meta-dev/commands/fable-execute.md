@@ -1,18 +1,18 @@
 ---
 name: fable-execute
 argument-hint: <task description> [--repo <name>] [--readonly] [--budget auto|low|medium|high] [--model <model>] [--effort <level>]  # --repo names from .meta-dev/repos.json
-description: Execute an explicitly authorized bounded task via headless Anthropic Fable 5 Claude Code using the ambient login and configured workflow policy.
+description: Execute an explicitly authorized bounded task via headless Anthropic Fable 5.2 Claude Code using the ambient login and configured workflow policy. Default model is claude-fable-5-2. An explicit --model is forwarded unchanged.
 ---
 
-# /fable-execute — Anthropic Fable 5 Headless Execution
+# /fable-execute — Anthropic Fable 5.2 Headless Execution
 
-Spawn a headless Claude Code worker on the Anthropic backend, pinned to **Fable 5** (`claude-fable-5`), to execute a bounded task and report back. You stay on the current host for orchestration; the worker uses an isolated process.
+Spawn a headless Claude Code worker on the Anthropic backend, pinned to **Fable 5.2** (`claude-fable-5-2`) when `--model` is omitted, to execute a bounded task and report back. You stay on the current host for orchestration; the worker uses an isolated process.
 
 Uses `scripts/claude-headless-exec --backend fable` under the hood.
 
-The runner still defaults to `claude-fable-5`; current `claude-fable-5-1` is selectable with `--model claude-fable-5-1`. For latest-model or availability requests, see `references/execution-model-discovery.md`. The optional Anthropic model-list API uses `GET https://api.anthropic.com/v1/models`; read-only workers need caller-supplied evidence. API visibility does not prove ambient Claude login access. Preserve an explicit `--model`.
+The runner defaults to `claude-fable-5-2`. Older ids stay selectable: `--model claude-fable-5` and `--model claude-fable-5-1`. An explicit `--model` is forwarded unchanged and is also the nested subagent pin. Do not add `[1m]`. For latest-model or availability requests, see `references/execution-model-discovery.md`. The optional Anthropic model-list API uses `GET https://api.anthropic.com/v1/models`; read-only workers need caller-supplied evidence. API visibility does not prove ambient Claude login access. Preserve an explicit `--model`.
 
-**Harness:** this worker **is** Claude Code (ambient Anthropic login, model Fable 5). It can run meta-dev slash commands internally (`/meta-execute`, `/loop-gap`, …). Interactive Grok and Codex hosts **also** have this plugin (Grok skills/slash; Codex `$meta-dev:*`). A **headless** `/grok-execute` or `/codex-execute` worker is not Claude Code — brief those with a direct task, not "run `/loop-gap`". Host loading and routing: `references/work-ladder.md` and `references/adaptive-workflow.md`. This optional backend requires explicit user authorization; configured pauses still apply.
+**Harness:** this worker **is** Claude Code (ambient Anthropic login, default model `claude-fable-5-2`). It can run meta-dev slash commands internally (`/meta-execute`, `/loop-gap`, …). Interactive Grok and Codex hosts **also** have this plugin (Grok skills/slash; Codex `$meta-dev:*`). A **headless** `/grok-execute` or `/codex-execute` worker is not Claude Code — brief those with a direct task, not "run `/loop-gap`". Host loading and routing: `references/work-ladder.md` and `references/adaptive-workflow.md`. This optional backend requires explicit user authorization; configured pauses still apply.
 
 ## Scope and routing
 
@@ -44,7 +44,7 @@ Parse these optional flags:
 - `--repo <name>` — target repo (default: auto-detect from cwd; names from .meta-dev/repos.json)
 - `--readonly` — expose only Read,Glob,Grep (no shell, writes, delegation, MCP, or skills)
 - `--claim <plan-dir>` — **concurrency safety (shared tree):** claim this plan directory before dispatch. The wrapper ABORTS if another live session holds an overlapping scope, and auto-releases on exit. Use whenever the worker edits `plans/**`. (`--claim-warn` warns instead of aborting.) See `references/execute-charter.md` → Concurrency Safety.
-- `--model <model>` — override default model (default: `claude-fable-5`; **do not add `[1m]`**)
+- `--model <model>` — override the default `claude-fable-5-2`. The value is forwarded unchanged, including `claude-fable-5` and `claude-fable-5-1`. **Do not add `[1m]`**
 - `--budget auto|low|medium|high` — depth cap (default `auto`). Classify task scope and risk; explicit backend selection alone does not warrant maximum depth. See `references/execute-budget.md`.
 - `--effort <level>` — thinking/reasoning effort: `low|medium|high|xhigh|max` (**default: `high`** — the hardest-task tier thinks hard by default; raise to `xhigh`/`max` for the truly brutal problems)
 - `--max-turns <n>` — cap agent turns (default: from `--budget`)
@@ -54,7 +54,7 @@ Everything else is the task description. If no task description is provided, ask
 ## Step 2: Confirm the Plan
 
 Summarize what will be executed:
-- **Backend:** Anthropic Fable 5 — `claude-fable-5` (ambient login)
+- **Backend:** Anthropic Fable 5.2 — `claude-fable-5-2` when `--model` is omitted (ambient login). An explicit `--model` replaces that id.
 - **Effort:** high (or the `--effort` value)
 - **Repo:** (detected or specified)
 - **Task:** (the task description)

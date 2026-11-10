@@ -35,7 +35,7 @@
 #   glm    → glm-5.2 (opus/sonnet/subagent), glm-4.5 (haiku) — routed via local beta-strip proxy
 #   sonnet → claude-sonnet-5-5; REAL Anthropic via ambient login (1M context)
 #   opus   → claude-opus-5-5; REAL Anthropic via ambient login (1M context)
-#   fable  → claude-fable-5;  REAL Anthropic via ambient login (1M) — top-tier reasoning
+#   fable  → claude-fable-5-2; REAL Anthropic via ambient login (1M) — top-tier reasoning
 #
 # On the FIRST-PARTY Anthropic API the 5-family is 1M by default: there is no
 # 200K variant and no [1m] suffix to select. Verified 2026-07-25 — bare and
@@ -118,17 +118,18 @@ BACKEND_EFFORT[opus]="high"                          # DECIDED high: same reason
 BACKEND_LABEL[opus]="Opus-5.5"
 
 # fable → REAL Anthropic backend via the ambient Claude login. Pin
-# claude-fable-5. Fable 5 is the top of the ambient ladder — reach
-# for it on the HARDEST, most-complex tasks that demand extreme reasoning and
-# long-horizon coherence, off the main thread.
+# claude-fable-5-2 when --model is omitted. An explicit --model is forwarded
+# unchanged, including claude-fable-5 and claude-fable-5-1. Fable is the top
+# of the ambient ladder — reach for it on the HARDEST, most-complex tasks
+# that demand extreme reasoning and long-horizon coherence, off the main thread.
 BACKEND_BASE_URL[fable]=""                           # ambient — no override
 BACKEND_AUTH_KEY_ENV[fable]=""                       # ambient login — no key
-BACKEND_OPUS_MODEL[fable]="claude-fable-5"           # n/a slot — Fable everywhere
-BACKEND_SONNET_MODEL[fable]="claude-fable-5"         # primary/default slot (read at model resolution)
+BACKEND_OPUS_MODEL[fable]="claude-fable-5-2"         # n/a slot — Fable everywhere
+BACKEND_SONNET_MODEL[fable]="claude-fable-5-2"       # primary/default slot (read at model resolution)
 BACKEND_HAIKU_MODEL[fable]="claude-haiku-4-5-20251001"
-BACKEND_SUBAGENT_MODEL[fable]="claude-fable-5"       # its own subagents stay Fable too
-BACKEND_EFFORT[fable]="high"                          # DECIDED high: Fable thinks hard intrinsically (thinking is always on and cannot be disabled), so high is already deep — raise to xhigh/max only for the brutal ones
-BACKEND_LABEL[fable]="Fable-5"
+BACKEND_SUBAGENT_MODEL[fable]="claude-fable-5-2"     # its own subagents stay Fable 5.2 too
+BACKEND_EFFORT[fable]="high"                          # DECIDED high: Fable 5.2 default effort; thinking is always on. Raise to xhigh/max only for the brutal ones
+BACKEND_LABEL[fable]="Fable-5.2"
 
 # ── Defaults ────────────────────────────────────────────────────────────
 BACKEND=""
@@ -228,7 +229,7 @@ Backend defaults (model · effort):
   glm    → glm-5.2                    (Z.AI API · effort high · via local beta-strip proxy)
   sonnet → claude-sonnet-5-5        (Anthropic · ambient login · effort high)
   opus   → claude-opus-5-5          (Anthropic · ambient login · effort high)
-  fable  → claude-fable-5           (Anthropic · ambient login · effort high · hardest tasks)
+  fable  → claude-fable-5-2         (Anthropic · ambient login · effort high · hardest tasks)
 
 Examples:
   claude-headless-exec --backend deep --repo app -- "Fix all TS errors"
@@ -480,6 +481,13 @@ if [[ "$BACKEND" == "opus" && "$MODEL_EXPLICIT" == "1" ]]; then
     BACKEND_OPUS_MODEL[opus]="$MODEL"
     BACKEND_SONNET_MODEL[opus]="$MODEL"
     BACKEND_SUBAGENT_MODEL[opus]="$MODEL"
+fi
+# Fable: same contract. An explicit --model is the worker and the nested pin.
+# It is not rewritten to claude-fable-5-2 and not checked against a list.
+if [[ "$BACKEND" == "fable" && "$MODEL_EXPLICIT" == "1" ]]; then
+    BACKEND_OPUS_MODEL[fable]="$MODEL"
+    BACKEND_SONNET_MODEL[fable]="$MODEL"
+    BACKEND_SUBAGENT_MODEL[fable]="$MODEL"
 fi
 # ── Resolve effort (per-backend default unless --effort given) ───────────
 # Per-backend defaults live in the BACKEND_EFFORT table above — that table is the

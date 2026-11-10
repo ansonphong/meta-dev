@@ -1,12 +1,12 @@
 # Execution model discovery
 
-Snapshot verified 2026-10-09 against the providers' public model catalogs:
+Snapshot verified 2026-11-10 against the providers' public model catalogs:
 
 | Provider | Current published ID | Runner behavior |
 | --- | --- | --- |
 | Anthropic Sonnet | `claude-sonnet-5-5` | `/sonnet-execute` default |
 | Anthropic Opus | `claude-opus-5-5` | `/opus-execute` default |
-| Anthropic Fable | `claude-fable-5-1` | Select with `--model`; `/fable-execute` still defaults to `claude-fable-5` |
+| Anthropic Fable | `claude-fable-5-2` | `/fable-execute` default. Older `claude-fable-5` and `claude-fable-5-1` stay selectable with `--model` |
 | OpenAI Sol | `gpt-6.1-sol` | Select with `--model`; `/codex-execute` Sol/Terra still use `gpt-6-sol` |
 | OpenAI Astra | `gpt-6-astra` | `/codex-execute` Astra tier |
 | OpenAI Luna | `gpt-6-luna` | `/codex-execute` Luna tier |

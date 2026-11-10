@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.30
+
+- Point `/fable-execute` default and its nested Fable pin at `claude-fable-5-2`. An explicit `--model` is forwarded unchanged, including `claude-fable-5` and `claude-fable-5-1`.
+- Align both plugin manifests at version 1.5.30.
+
 ## 1.5.28
 
 - Remove the meta-goal 1000-character budget. Goal prompts include every
