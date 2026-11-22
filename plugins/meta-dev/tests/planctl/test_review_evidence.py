@@ -188,6 +188,22 @@ def test_capture_rejects_uncommitted_scope_and_unbound_pass(reviewed_repo, capsy
     assert events.query(event="review_verdict") == []
 
 
+def test_crlf_checkout_matches_lf_blob_only_when_attributes_say_crlf(reviewed_repo):
+    root, plan = reviewed_repo
+    (root / ".gitattributes").write_text("*.bat text eol=crlf\n")
+    (root / "src/run.bat").write_bytes(b"@echo off\r\necho hi\r\n")
+    git(root, "add", "--", ".gitattributes", "src/run.bat")
+    git(root, "commit", "-qm", "crlf script")
+    assert git(root, "ls-files", "--eol", "src/run.bat").startswith("i/lf")
+    evidence = capture(root, plan, ["src/run.bat"])
+    assert review_evidence.is_current(plan, evidence)
+    (root / "src/run.bat").write_bytes(b"@echo off\r\necho changed\r\n")
+    assert not review_evidence.is_current(plan, evidence)
+    (root / "src/feature.py").write_bytes(b"VALUE = 1\r\n")  # no eol=crlf attribute
+    with pytest.raises(ValueError, match="differs from --target-ref"):
+        capture(root, plan, ["src/feature.py"])
+
+
 def test_deleted_file_is_bound_to_reviewed_deletion(reviewed_repo):
     root, plan = reviewed_repo
     base = git(root, "rev-parse", "HEAD")

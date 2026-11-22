@@ -177,11 +177,22 @@ def _working_file(path, normalize=False, expected_mode=None, track_filemode=True
     return _content_record(mode, path.read_bytes(), normalize)
 
 
+def _eol_crlf(path):
+    try:
+        return _git(path.parent, "check-attr", "eol", "--", path.name).decode().rstrip().endswith(": crlf")
+    except ValueError:
+        return False
+
+
 def _matches_reviewed(path, current, reviewed):
     if current["mode"] != reviewed["mode"]:
         return False
     if current["digest"] == reviewed["digest"]:
         return True
+    if current["mode"] in {"100644", "100755"} and _eol_crlf(path):
+        # Git stores eol=crlf text as LF and checks it out as CRLF.
+        if _digest(path.read_bytes().replace(b"\r\n", b"\n")) == reviewed["digest"]:
+            return True
     if current["mode"] not in {"100644", "100755"} or "lfs_oid" not in reviewed:
         return False
     content = path.read_bytes()
