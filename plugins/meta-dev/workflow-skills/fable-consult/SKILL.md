@@ -149,11 +149,20 @@ look at it.
 
 ## Caps — a consult loop is worse than an escalation
 
-- **One consult per question.** Same question a second time → escalate. A run
-  that re-asks is a run going in circles, and Fable will not break the circle.
-- **Default 5 consults per run** (`META_DEV_FABLE_CONSULT_CAP`). On the cap:
-  escalate everything after it. A run burning consults is a run whose plan was
-  under-hardened — that is a signal to surface, not to spend through.
+Both caps count only log lines inside a rolling window — default the last
+**24 hours** (`META_DEV_FABLE_CONSULT_WINDOW_HOURS` or `--window-hours`). Older
+lines, and lines with no readable `time`, go stale and stop counting; the log is
+never rewritten.
+
+- **One consult per question per window.** Same question again inside the
+  window → escalate. A run that re-asks is a run going in circles, and Fable
+  will not break the circle. A consult that errored does not block a retry.
+- **Default 16 consults per 24 h window** (`META_DEV_FABLE_CONSULT_CAP` or
+  `--cap`). On the cap: escalate everything until older consults age out. A
+  run burning consults is a run whose plan was under-hardened — that is a
+  signal to surface, not to spend through.
+- **Refused attempts do not count.** Veto, repeat and cap refusals never ran
+  Fable, so they neither use up the budget nor turn a later retry into a repeat.
 - **Never consult about tree state.** Dirty files, peer sessions, lock
   contention are not judgment calls. Commit and charge on (root AGENTS.md Rule #2).
 

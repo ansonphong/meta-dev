@@ -20,7 +20,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib/plugin-root.sh"
 PLUGIN_ROOT="$(_md_plugin_root)"
 QUESTION=""; PACKET=""; PLAN=""; REPO=""; AUTONOMOUS=0; REVERSIBLE=0; TASTE=0
-CAP="${META_DEV_FABLE_CONSULT_CAP:-5}"
+CAP="${META_DEV_FABLE_CONSULT_CAP:-16}"
+# Rolling window: only consults logged in the last N hours count toward the cap
+# and the repeat check. Older lines go stale; the log itself is never rewritten.
+WINDOW_HOURS="${META_DEV_FABLE_CONSULT_WINDOW_HOURS:-24}"
 
 # Anchor the log to the PROJECT root, never the cwd. A consult fired from a
 # child repo must not scatter a second decisions log there — the whole point is
@@ -52,6 +55,7 @@ while [ $# -gt 0 ]; do
     --reversible) REVERSIBLE=1;  shift ;;
     --taste)      TASTE=1;       shift ;;
     --cap)        CAP="$2";      shift 2 ;;
+    --window-hours) WINDOW_HOURS="$2"; shift 2 ;;
     -h|--help)    sed -n '2,18p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *)            echo "fable-consult: unknown arg '$1'" >&2; exit 2 ;;
   esac
@@ -108,19 +112,39 @@ if printf '%s' "$HAYSTACK" | grep -qiE "$VETO_RE"; then
 fi
 
 # ── 2. Caps — a consult loop is worse than an escalation ──────────────────
+# Counted per rolling window (WINDOW_HOURS), not forever. Only lines whose
+# "time" parses and falls inside the window count; missing/bad time = stale.
+# What counts as a real consult (one that dispatched Fable):
+#   adopt, defer, escalate_lowconf, error  → count toward the cap
+#   escalate_veto, escalate_repeat, escalate_cap → refused before Fable ran;
+#     never counted, so a refusal neither burns budget nor poisons a retry.
+# The repeat check also skips "error": a failed dispatch gave no answer, so
+# re-asking the same question is a retry, not a loop.
 if [ -f "$LOG" ]; then
-  QHASH="$(printf '%s' "$QUESTION" | md5sum | cut -d' ' -f1)"
-  PRIOR="$(python3 - "$LOG" "$QUESTION" <<'PY' 2>/dev/null || echo "0 0"
-import json,sys
-log,q=sys.argv[1],sys.argv[2]
+  PRIOR="$(python3 - "$LOG" "$QUESTION" "$WINDOW_HOURS" <<'PY' 2>/dev/null || echo "0 0"
+import json,sys,datetime
+log,q,hours=sys.argv[1],sys.argv[2],float(sys.argv[3])
+now=datetime.datetime.now(datetime.timezone.utc)
+cutoff=now-datetime.timedelta(hours=hours)
+REFUSED={"escalate_veto","escalate_repeat","escalate_cap"}
+def when(t):
+    try:
+        d=datetime.datetime.fromisoformat(str(t).strip().replace("Z","+00:00"))
+    except Exception:
+        return None
+    if d.tzinfo is None: d=d.replace(tzinfo=datetime.timezone.utc)
+    return d
 n=dup=0
 try:
     for line in open(log):
         try: r=json.loads(line)
         except Exception: continue
-        if r.get("event")!="fable_consult": continue
+        if not isinstance(r,dict) or r.get("event")!="fable_consult": continue
+        if r.get("verdict") in REFUSED: continue
+        d=when(r.get("time"))
+        if d is None or d<cutoff: continue
         n+=1
-        if r.get("question")==q: dup+=1
+        if r.get("question")==q and r.get("verdict")!="error": dup+=1
 except FileNotFoundError: pass
 print(n,dup)
 PY
@@ -128,15 +152,15 @@ PY
   TOTAL="${PRIOR%% *}"; DUP="${PRIOR##* }"
   if [ "${DUP:-0}" -gt 0 ]; then
     log_decision "escalate_repeat" "-" "" ""
-    emit "ESCALATE — ALREADY ASKED" "" \
+    emit "ESCALATE — ALREADY ASKED (in the last ${WINDOW_HOURS}h)" "" \
          "This exact question was consulted before. Fable will not break the loop." "" "" \
          "A run that re-asks is going in circles; surface it instead of spending another consult."
     exit 10
   fi
   if [ "${TOTAL:-0}" -ge "$CAP" ]; then
     log_decision "escalate_cap" "-" "" ""
-    emit "ESCALATE — CONSULT CAP ($TOTAL/$CAP)" "" \
-         "Escalate everything from here." "" "" \
+    emit "ESCALATE — CONSULT CAP ($TOTAL/$CAP in the last ${WINDOW_HOURS}h)" "" \
+         "Escalate everything until older consults age out of the window." "" "" \
          "A run burning consults is an under-hardened plan — surface that, do not spend through it."
     exit 10
   fi
