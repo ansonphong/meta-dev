@@ -15,11 +15,11 @@
 # Options:
 #   --repo <name>            Resolve via topology config; unresolvable => abort.
 #                            Omit to run at the PROJECT ROOT (never the caller's cwd).
-#   --tier <tier>            GPT routing tier: spark | luna | terra | sol | astra.
+#   --tier <tier>            GPT routing tier: luna | terra | sol | astra.
 #                            (fallback default: terra — but CHOOSE, don't inherit)
 #
 #   Each tier runs the NEWEST model of that family in the Codex catalog
-#   (scripts/codex-models.py). Default efforts: spark low, luna low, terra
+#   (scripts/codex-models.py). Default efforts: luna low, terra
 #   medium, sol high, astra high. --model <family> resolves the same way; an
 #   exact --model id is used as typed.
 #   --effort <level>         Reasoning: none | low | medium | high | xhigh | max | ultra
@@ -192,11 +192,11 @@ fi
 # ── GPT routing ────────────────────────────────────────────────────────
 # Tiers name a family; the id is the newest one Codex lists, resolved below.
 case "$TIER" in
-    spark|luna) TIER_EFFORT="low" ;;
+    luna)       TIER_EFFORT="low" ;;
     terra)      TIER_EFFORT="medium" ;;
     sol|astra)  TIER_EFFORT="high" ;;
     *)
-        echo "[ERROR] Invalid --tier '$TIER'. Use spark, luna, terra, sol, or astra." >&2
+        echo "[ERROR] Invalid --tier '$TIER'. Use luna, terra, sol, or astra." >&2
         exit 1
         ;;
 esac

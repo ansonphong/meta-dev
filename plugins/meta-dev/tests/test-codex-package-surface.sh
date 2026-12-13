@@ -182,7 +182,7 @@ assert routes["models"] == {
     "review": {"tier": "sol", "effort": "high"},
     "execute": {"tier": "terra", "effort": "medium"},
     "lightweight": {"tier": "terra", "effort": "low"},
-    "mechanical": {"tier": "spark", "effort": "low"},
+    "mechanical": {"tier": "luna", "effort": "low"},
 }
 assert routes["reviewer"] == "native" and routes["compat_router"] is True
 assert settings["meta_dev"]["models"]["stage_overrides"] == {}
@@ -194,7 +194,7 @@ codex_schema = schema["properties"]["meta_dev"]["properties"]["codex"]
 assert codex_schema["properties"]["reviewer"]["default"] == "native"
 assert codex_schema["properties"]["compat_router"]["default"] is True
 route_schema = schema["definitions"]["codex_model_route"]
-assert route_schema["properties"]["tier"]["enum"] == ["spark", "luna", "terra", "sol", "astra"]
+assert route_schema["properties"]["tier"]["enum"] == ["luna", "terra", "sol", "astra"]
 astra_efforts = ["low", "medium", "high", "xhigh", "max", "ultra"]
 assert route_schema["properties"]["effort"]["enum"] == astra_efforts
 for effort in astra_efforts:

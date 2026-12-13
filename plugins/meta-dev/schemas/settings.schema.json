@@ -1488,7 +1488,6 @@
         "tier": {
           "type": "string",
           "enum": [
-            "spark",
             "luna",
             "terra",
             "sol",

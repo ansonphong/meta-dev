@@ -20,7 +20,7 @@ full = ["low", "medium", "high", "xhigh", "max", "ultra"]
 models = [{"slug": slug, "visibility": "list",
            "supported_reasoning_levels": [{"effort": e} for e in (full[:-1] if "luna" in slug else full)]}
           for slug in ("gpt-6-astra", "gpt-6.3-astra", "gpt-6-sol", "gpt-6.2-sol", "gpt-6.1-terra",
-                       "gpt-5.6-terra", "gpt-6-luna", "gpt-5.3-codex-spark")]
+                       "gpt-5.6-terra", "gpt-6-luna")]
 models.append({"slug": "gpt-9-astra", "visibility": "hide"})
 open(sys.argv[1], "w").write(json.dumps({"models": models}))
 PY
@@ -90,7 +90,6 @@ for effort in low medium high xhigh max ultra; do
 done
 echo "PASS: Astra model, high tier default, and all six supported efforts forwarded"
 
-assert_route gpt-5.3-codex-spark low --tier spark
 assert_route gpt-6-luna low --tier luna
 assert_route gpt-6.1-terra medium --tier terra
 assert_route gpt-6.2-sol high --tier sol

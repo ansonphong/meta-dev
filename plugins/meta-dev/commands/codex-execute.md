@@ -1,7 +1,7 @@
 ---
 name: codex-execute
-argument-hint: <task description> [--repo <name>] [--readonly] [--budget auto|low|medium|high] [--tier <spark|luna|terra|sol|astra>] [--effort <none|low|medium|high|xhigh|max|ultra>] [--model <model>] [--sandbox <mode>]
-description: Run a bounded task with headless OpenAI Codex. Brief a DIRECT task or use --skill/--command. Select spark|luna|terra|sol|astra and effort explicitly. Each runs the newest model of its family in the Codex catalog.
+argument-hint: <task description> [--repo <name>] [--readonly] [--budget auto|low|medium|high] [--tier <luna|terra|sol|astra>] [--effort <none|low|medium|high|xhigh|max|ultra>] [--model <model>] [--sandbox <mode>]
+description: Run a bounded task with headless OpenAI Codex. Brief a DIRECT task or use --skill/--command. Select luna|terra|sol|astra and effort explicitly. Each runs the newest model of its family in the Codex catalog.
 ---
 
 # /codex-execute - GPT Task Runner
@@ -23,7 +23,7 @@ meta-dev is installed on **Claude Code, Codex, and Grok Build**.
 
 **Brief this worker with a direct task** (or `--skill` / `--command`). **Inline** the 30–60 lines that matter — supply the acceptance contract and live-code anchors, with targeted reads when needed. Never "run `/loop-gap` on this plan" as if this were Claude Code. The runner injects a Codex brief (`references/execute-briefs.md`). Claude-family headless (`/deep-execute`, `/opus-execute`, …) *can* run that slash internally. Host loading and routing: `references/work-ladder.md` and `references/adaptive-workflow.md`.
 
-The runner's fallback tier is `terra` at `medium`. Luna is `low`, Spark is `low` for mechanical work, Sol is `high` for plan/harden/review, and Astra is opt-in at `high`. State the selected tier and effort before dispatching. An explicit `--tier`, `--effort`, or `--model` from the user always wins, including an older id the caller types.
+The runner's fallback tier is `terra` at `medium`. Luna is `low` and covers mechanical work, Sol is `high` for plan/harden/review, and Astra is opt-in at `high`. State the selected tier and effort before dispatching. An explicit `--tier`, `--effort`, or `--model` from the user always wins, including an older id the caller types.
 
 ## Test discipline — keep every test cycle cheap
 
@@ -36,7 +36,7 @@ The user's input is `$ARGUMENTS`.
 Parse these flags:
 - `--repo <name>`: target repo; otherwise detect from `pwd`.
 - `--readonly`: force the `read-only` sandbox.
-- `--tier <spark|luna|terra|sol|astra>`: model family selection.
+- `--tier <luna|terra|sol|astra>`: model family selection.
 - `--budget auto|low|medium|high`: depth cap (default `auto`). Classify this task or review's scope and risk; do not inherit implementation depth for a simple review. See `references/execute-budget.md`. Optional suggestion: `scripts/jev-decide.sh`. Honor fail-open. An explicit `--model` still wins. Risk tags still force a high budget. Never put the key in the worker brief. Jev does not grant permission.
 - `--effort <none|low|medium|high|xhigh|max|ultra>`: override the tier's reasoning effort. Explicit `--effort` wins over `--budget`. The runner rejects an effort the catalog does not list for the resolved model.
 - `--model <model>`: exact Codex model ID, or a family name for its newest; it overrides tier selection but not a supplied effort.
@@ -57,8 +57,7 @@ Classify the task by scope, ambiguity, reversibility, and quality sensitivity. P
 
 | Task shape | Tier and effort | Default sandbox |
 | --- | --- | --- |
-| High-volume mechanical code work where latency matters: bulk rename, boilerplate, mass lint/format fix, quick syntax triage | `spark` / `low` | `workspace-write` for an authorized edit; else `read-only` |
-| Read-only lookup, one-file mechanical edit, focused test diagnosis | `luna` / `low` | `read-only` for analysis; `workspace-write` only for an authorized edit |
+| Read-only lookup, mechanical edit or bulk sweep, focused test diagnosis | `luna` / `low` | `read-only` for analysis; `workspace-write` only for an authorized edit |
 | Normal bug fix, known-scope feature, focused refactor, standard diff review | `terra` / `medium` | `workspace-write` for requested changes; otherwise `read-only` |
 | Cross-module behavior, ambiguous root cause, security/reliability review, migration, architecture work | `sol` / `high` | `read-only` for chat-only verdict; **`workspace-write` if any report/plan file is required** |
 | High-impact or difficult task with measurable quality criteria and evidence that `high` is insufficient | `sol` / `xhigh` | match the requested action (write path → `workspace-write`) |
@@ -67,7 +66,6 @@ Classify the task by scope, ambiguity, reversibility, and quality sensitivity. P
 
 | Tier | Runs | Default effort |
 | --- | --- | --- |
-| `spark` | newest Spark | `low` |
 | `luna` | newest Luna | `low` |
 | `terra` | newest Terra | `medium` |
 | `sol` | newest Sol | `high` |
@@ -96,7 +94,7 @@ These tier defaults apply with `--budget auto` or `medium`. Without explicit `--
 
 | meta-dev work | Tier / effort | Dispatch as |
 | --- | --- | --- |
-| Bulk mechanical sweep across many plan files (stamp, rename, path fix) | `spark` / `low` | plain task |
+| Bulk mechanical sweep across many plan files (stamp, rename, path fix) | `luna` / `low` | plain task |
 | Phase-gate or diff review | `sol` / `high` | `--skill code-review-protocol` |
 | Over-engineering / complexity audit | `terra` / `medium` | `--skill sniff-test` |
 | Executing a phase file task-by-task | `terra` / `medium` | `--command meta-execute` |

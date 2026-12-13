@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Resolve a Codex family (astra, sol, terra, luna, spark) to its newest model id.
+"""Resolve a Codex family (astra, sol, terra, luna) to its newest model id.
 
 The source is Codex's own model catalog, which lists what the current login can
 run. It needs no API key. Any other name passes through unchanged.
@@ -22,9 +22,8 @@ FALLBACK = {
     "sol": "gpt-6.2-sol",
     "terra": "gpt-6.1-terra",
     "luna": "gpt-6-luna",
-    "spark": "gpt-5.3-codex-spark",
 }
-MODEL_ID = re.compile(r"gpt-(\d+(?:\.\d+)*)-(?:codex-)?(" + "|".join(FALLBACK) + ")")
+MODEL_ID = re.compile(r"gpt-(\d+(?:\.\d+)*)-(" + "|".join(FALLBACK) + ")")
 
 
 def family_of(model):

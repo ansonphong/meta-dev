@@ -44,8 +44,6 @@ def test_frontier_profiles(settings, model):
 
 @pytest.mark.parametrize("model,target", [("sonnet-5", "standard"), ("terra", "standard"),
                                          ("luna", "explicit"), ("gpt-6-luna", "explicit"),
-                                         ("spark", "explicit"),
-                                         ("gpt-5.3-codex-spark", "explicit"),
                                          ("haiku", "explicit"), ("future-opus", "standard"),
                                          ("opus", "standard")])
 def test_bounded_and_unknown_profiles(settings, model, target):

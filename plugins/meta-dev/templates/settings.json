@@ -112,7 +112,6 @@
         "sol": {"plan_target": "lean", "coherent_slices": true},
         "terra": {"plan_target": "standard", "coherent_slices": false},
         "luna": {"plan_target": "explicit", "coherent_slices": false},
-        "spark": {"plan_target": "explicit", "coherent_slices": false},
         "claude-opus-4-8": {"plan_target": "lean", "coherent_slices": true},
         "claude-opus-5": {"plan_target": "lean", "coherent_slices": true},
         "claude-opus-5-5": {"plan_target": "lean", "coherent_slices": true},
@@ -161,7 +160,7 @@
           "effort": "low"
         },
         "mechanical": {
-          "tier": "spark",
+          "tier": "luna",
           "effort": "low"
         }
       },

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.34
+
+- Remove the Codex `spark` tier. Mechanical work runs on Luna at low effort.
+  A project route that still names `spark` must change to `luna`.
+
 ## 1.5.33
 
 - `/codex-execute` tiers run the newest model of their family, read from Codex's

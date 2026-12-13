@@ -28,9 +28,9 @@ Hence the rule at the top. One definition, referenced — never restated.
 
 ```
 ┌─ ORCHESTRATION ─────────────────────────────────────────────────────────
-│ ✅  T1   facetPick→tilePick             930e8b015    spark
+│ ✅  T1   facetPick→tilePick             930e8b015    luna 
 │ 🔄  T2   atomic feature rename          running      sol/high
-│ ⏸   T3   backend names                  queued       spark
+│ ⏸   T3   backend names                  queued       luna 
 ├─ Gates ─────────────────────────────────────────────────────────────────
 │ 🔒  T5   human acceptance gate          held for your opt-in
 └─────────────────────────────────────────────────────────────────────────
@@ -99,7 +99,7 @@ All four are the same chassis. They differ only in what fills the rows.
 
 ```
 ┌─ ORCHESTRATION ─────────────────────────────────────────────────────────
-│ ✅  T1   facetPick→tilePick             930e8b015    spark
+│ ✅  T1   facetPick→tilePick             930e8b015    luna 
 │ 🔄  T2   atomic feature rename          running      sol/high
 └─────────────────────────────────────────────────────────────────────────
 ```
