@@ -24,7 +24,7 @@ Example project override:
 {
   "meta_dev": {
     "workflow": {
-      "host_execute_models": {"codex": "gpt-6-astra"},
+      "host_execute_models": {"codex": "astra"},
       "execution_granularity": "auto",
       "hardening_depth": "auto",
       "max_tasks_per_slice": 3,

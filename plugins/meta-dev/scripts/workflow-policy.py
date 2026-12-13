@@ -7,6 +7,15 @@ import sys
 from pathlib import Path
 
 
+def codex_models():
+    spec = importlib.util.spec_from_file_location(
+        "codex_models", Path(__file__).with_name("codex-models.py")
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def load_settings(project_root=None):
     spec = importlib.util.spec_from_file_location(
         "meta_dev_config", Path(__file__).with_name("config-merge.py")
@@ -106,13 +115,18 @@ def resolve_policy(settings, *, host="unknown", model=None, target=None, risks=(
             raise ValueError("model_aliases contains a cycle")
         seen.add(model)
         model = aliases[model]
+    codex = codex_models()
+    if model in codex.FALLBACK:
+        model = codex.latest(model, codex.catalog())
     profiles = policy.get("model_profiles", {})
     if not isinstance(profiles, dict):
         raise ValueError("model_profiles must be an object")
     for name in profiles:
         model_name(name, "model profile")
-    known = model in profiles
-    profile = profiles.get(model, {"plan_target": "standard", "coherent_slices": False})
+    # A versioned Codex id without its own profile uses its family's.
+    key = model if model in profiles else codex.family_of(model)
+    known = key in profiles
+    profile = profiles[key] if known else {"plan_target": "standard", "coherent_slices": False}
     profile_target = choice(profile["plan_target"], ("lean", "standard", "explicit"), "profile target")
     if type(profile["coherent_slices"]) is not bool:
         raise ValueError("coherent_slices must be boolean")

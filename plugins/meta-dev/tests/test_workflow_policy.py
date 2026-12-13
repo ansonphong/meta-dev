@@ -15,12 +15,20 @@ POLICY = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(POLICY)
 
 
+@pytest.fixture(autouse=True)
+def codex_catalog(tmp_path, monkeypatch):
+    slugs = ["gpt-6-astra", "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"]
+    (tmp_path / "models_cache.json").write_text(
+        json.dumps({"models": [{"slug": slug, "visibility": "list"} for slug in slugs]}))
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path))
+
+
 @pytest.fixture
 def settings():
     return json.loads((ROOT / "templates/settings.json").read_text())
 
 
-@pytest.mark.parametrize("model", ["gpt-6-astra", "astra", "sol", "terra", "gpt-6-sol", "gpt-5.6-sol", "gpt-5.6",
+@pytest.mark.parametrize("model", ["gpt-6-astra", "astra", "sol", "gpt-6-sol", "gpt-5.6-sol", "gpt-5.6",
                                    "claude-opus-4-8", "opus-4.8", "opus-5", "claude-opus-5",
                                    "claude-opus-5-5", "opus-5.5",
                                    "grok-4.7", "grok-4-7", "grok-4.6", "grok-4-6"])
@@ -34,7 +42,7 @@ def test_frontier_profiles(settings, model):
     assert not result["review"]["cross_family"]
 
 
-@pytest.mark.parametrize("model,target", [("sonnet-5", "standard"),
+@pytest.mark.parametrize("model,target", [("sonnet-5", "standard"), ("terra", "standard"),
                                          ("luna", "explicit"), ("gpt-6-luna", "explicit"),
                                          ("spark", "explicit"),
                                          ("gpt-5.3-codex-spark", "explicit"),
@@ -48,16 +56,16 @@ def test_bounded_and_unknown_profiles(settings, model, target):
 
 def test_executor_precedence(settings):
     codex = POLICY.resolve_policy(settings, host="codex")
-    assert codex["executor"]["model"] == "gpt-6-sol"
+    assert codex["executor"]["model"] == "gpt-6.1-terra"
     assert codex["executor"]["source"] == "codex.models.execute"
     settings["meta_dev"]["workflow"]["host_execute_models"]["codex"] = "sol"
     routed = POLICY.resolve_policy(settings, host="codex")
-    assert routed["executor"]["model"] == "gpt-6-sol"
+    assert routed["executor"]["model"] == "gpt-6.2-sol"
     assert routed["executor"]["source"] == "workflow.host_execute_models"
     assert POLICY.resolve_policy(settings, model="gpt-5.6")["executor"]["model"] == "gpt-5.6-sol"
     result = POLICY.resolve_policy(settings, host="codex", model="astra")
     assert result["executor"]["source"] == "explicit"
-    assert result["executor"]["model"] == "gpt-6-astra"
+    assert result["executor"]["model"] == "gpt-6.3-astra"
     settings["meta_dev"]["models"]["stage_overrides"]["execute"] = "opus-5"
     assert POLICY.resolve_policy(settings, host="claude")["plan_target"] == "lean"
 
@@ -205,7 +213,7 @@ def test_cli_three_layer_cascade_and_exact_project_root(tmp_path):
                          text=True, capture_output=True, env=env)
     assert run.returncode == 0, run.stderr
     result = json.loads(run.stdout)
-    assert result["executor"]["model"] == "gpt-6-astra"
+    assert result["executor"]["model"] == "gpt-6.3-astra"
     assert result["execution"]["max_tasks_per_slice"] == 1
     assert not result["review"]["cross_family"]
     (dashboard / "settings.local.json").write_text("not json")

@@ -225,9 +225,10 @@ once under its canonical name. Pure bare redirects such as `planner` →
 `meta-planner` remain Claude aliases so Codex's limited initial skill index does
 not overflow. `command-router` is retained only as a compatibility fallback.
 
-Codex uses native configured routes: plan, harden, and review default to
-GPT-5.6 Sol with high reasoning effort; execute defaults to GPT-5.6 Terra with
-medium effort. The `codex-headless-exec` runner also defaults to Terra/medium.
+Codex uses native configured routes: plan, harden, and review default to Sol with
+high reasoning effort; execute defaults to Terra with medium effort. The
+`codex-headless-exec` runner also defaults to Terra/medium. Each name runs the
+newest model of that family in the Codex catalog.
 An explicit `--model` overrides `--tier`; an explicit `--effort` overrides the
 tier's default effort. Workflow route defaults are configured under
 `meta_dev.codex.models`.

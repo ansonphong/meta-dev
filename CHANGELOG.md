@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.33
+
+- `/codex-execute` tiers run the newest model of their family, read from Codex's
+  own catalog by `scripts/codex-models.py`. No model ids are pinned in the runner.
+- Terra is its own model again (it borrowed Sol). `--model astra` and other
+  family names resolve the same way; exact ids are used as typed.
+- Planning profiles are keyed by family, so a new version keeps its profile.
+
 ## 1.5.30
 
 - Point `/fable-execute` default and its nested Fable pin at `claude-fable-5-2`. An explicit `--model` is forwarded unchanged, including `claude-fable-5` and `claude-fable-5-1`.

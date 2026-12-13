@@ -73,7 +73,7 @@ monitoring is session-bound and cannot survive a closed/killed host.
 
 | Host | Default native reviewer |
 |------|-------------------------|
-| Codex | Sol, `gpt-6-sol`, high effort |
+| Codex | Newest Sol (`sol`), high effort |
 | Grok Build | `grok-4.7`, high effort |
 | Claude Code | Sonnet |
 

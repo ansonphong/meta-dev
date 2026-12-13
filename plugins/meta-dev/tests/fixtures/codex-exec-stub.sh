@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [[ "${1:-} ${2:-}" == "debug models" ]]; then
+    cat "$CODEX_HOME/models_cache.json"
+    exit
+fi
 printf '%s\n' "$@" > "$CODEX_STUB_ARGV"
 if [[ -n "${CODEX_STUB_PROMPT:-}" ]]; then
     cat > "$CODEX_STUB_PROMPT"

@@ -7,13 +7,11 @@ Snapshot verified 2026-11-10 against the providers' public model catalogs:
 | Anthropic Sonnet | `claude-sonnet-5-5` | `/sonnet-execute` default |
 | Anthropic Opus | `claude-opus-5-5` | `/opus-execute` default |
 | Anthropic Fable | `claude-fable-5-2` | `/fable-execute` default. Older `claude-fable-5` and `claude-fable-5-1` stay selectable with `--model` |
-| OpenAI Sol | `gpt-6.1-sol` | Select with `--model`; `/codex-execute` Sol/Terra still use `gpt-6-sol` |
-| OpenAI Astra | `gpt-6-astra` | `/codex-execute` Astra tier |
-| OpenAI Luna | `gpt-6-luna` | `/codex-execute` Luna tier |
+| OpenAI (Codex) | not pinned | `/codex-execute` tiers resolve to the newest version on every dispatch: `python3 scripts/codex-models.py --live` |
 
 Sources: [Anthropic models](https://platform.claude.com/docs/en/models/overview), [Anthropic list API](https://platform.claude.com/docs/en/api/models/list), [OpenAI models](https://developers.openai.com/api/docs/models/all), [OpenAI list API](https://developers.openai.com/api/reference/resources/models/methods/list).
 
-When the caller asks for the latest models or access is unclear, optionally list models through the provider API using a separately supplied API key. These are read-only requests; neither runner calls them automatically. Run only in an environment with the relevant key. Do not print keys, pass them in a worker brief, or use a subscription OAuth token as an API key.
+When the caller asks for the latest models or access is unclear, optionally list models through the provider API using a separately supplied API key. These are read-only requests; no runner calls them automatically. Codex routing does not need them: it reads the Codex catalog. Run only in an environment with the relevant key. Do not print keys, pass them in a worker brief, or use a subscription OAuth token as an API key.
 
 ```bash
 if [[ -n "${ANTHROPIC_API_KEY:-}" ]]; then
@@ -38,4 +36,4 @@ else
 fi
 ```
 
-An API listing describes API visibility for that key, not access through the ambient Claude login or a Codex subscription. A read-only worker with no shell/API access should request caller-supplied listing evidence. If an API call fails or no key is available, report availability as unverified. Preserve any explicit `--model` exactly; do not upgrade a runner default from this dated snapshot or a live listing.
+An API listing describes API visibility for that key, not access through the ambient Claude login or a Codex subscription. A read-only worker with no shell/API access should request caller-supplied listing evidence. If an API call fails or no key is available, report availability as unverified. Preserve any explicit `--model` exactly; do not upgrade a Claude runner default from this dated snapshot or a live listing.

@@ -1,14 +1,14 @@
 ---
 name: codex-execute
 argument-hint: <task description> [--repo <name>] [--readonly] [--budget auto|low|medium|high] [--tier <spark|luna|terra|sol|astra>] [--effort <none|low|medium|high|xhigh|max|ultra>] [--model <model>] [--sandbox <mode>]
-description: Run a bounded task with headless OpenAI Codex. Brief a DIRECT task or use --skill/--command. Select spark|luna|terra|sol|astra and effort explicitly. Terra is gpt-6-sol at medium; Sol is gpt-6-sol at high; Astra is gpt-6-astra. There is no gpt-6-terra.
+description: Run a bounded task with headless OpenAI Codex. Brief a DIRECT task or use --skill/--command. Select spark|luna|terra|sol|astra and effort explicitly. Each runs the newest model of its family in the Codex catalog.
 ---
 
 # /codex-execute - GPT Task Runner
 
 Run a direct, bounded task through `codex exec`.
 
-The runner's Sol and Terra roles still use `gpt-6-sol`; current `gpt-6.1-sol` is selectable with `--model gpt-6.1-sol`. For latest-model or availability requests, see `references/execution-model-discovery.md`. The optional OpenAI model-list API uses `GET https://api.openai.com/v1/models`; read-only workers need caller-supplied evidence. API visibility does not prove Codex subscription access. Preserve an explicit `--model`.
+**Always the newest model.** A tier is a family name, not a version. On every dispatch the runner asks `scripts/codex-models.py`, which reads Codex's own model catalog (`codex debug models`: what this login can run, no API key) and picks the highest version of that family. Never write a version number into a brief or route. `python3 ${PLUGIN_ROOT}/scripts/codex-models.py --live` prints the current picks. Preserve an explicit `--model`.
 
 ## Harness — Codex has meta-dev
 
@@ -23,7 +23,7 @@ meta-dev is installed on **Claude Code, Codex, and Grok Build**.
 
 **Brief this worker with a direct task** (or `--skill` / `--command`). **Inline** the 30–60 lines that matter — supply the acceptance contract and live-code anchors, with targeted reads when needed. Never "run `/loop-gap` on this plan" as if this were Claude Code. The runner injects a Codex brief (`references/execute-briefs.md`). Claude-family headless (`/deep-execute`, `/opus-execute`, …) *can* run that slash internally. Host loading and routing: `references/work-ladder.md` and `references/adaptive-workflow.md`.
 
-The runner's fallback is `gpt-6-sol` at `medium` (the terra role). The installed Codex catalog has no `gpt-6-terra`, so the terra role is ordinary `gpt-6-sol` at medium. Sol is the same `gpt-6-sol` at high for plan/harden/review. Luna is `gpt-6-luna` at low. Spark stays `gpt-5.3-codex-spark` for mechanical work. Astra is opt-in `gpt-6-astra` at high. State the selected tier and effort before dispatching. An explicit `--tier`, `--effort`, or `--model` from the user always wins, including a 5.6 id the caller types. `gpt-6-astra` and `gpt-6-sol` reject effort `none`. `gpt-6-luna` rejects `none` and `ultra`.
+The runner's fallback tier is `terra` at `medium`. Luna is `low`, Spark is `low` for mechanical work, Sol is `high` for plan/harden/review, and Astra is opt-in at `high`. State the selected tier and effort before dispatching. An explicit `--tier`, `--effort`, or `--model` from the user always wins, including an older id the caller types.
 
 ## Test discipline — keep every test cycle cheap
 
@@ -38,8 +38,8 @@ Parse these flags:
 - `--readonly`: force the `read-only` sandbox.
 - `--tier <spark|luna|terra|sol|astra>`: model family selection.
 - `--budget auto|low|medium|high`: depth cap (default `auto`). Classify this task or review's scope and risk; do not inherit implementation depth for a simple review. See `references/execute-budget.md`. Optional suggestion: `scripts/jev-decide.sh`. Honor fail-open. An explicit `--model` still wins. Risk tags still force a high budget. Never put the key in the worker brief. Jev does not grant permission.
-- `--effort <none|low|medium|high|xhigh|max|ultra>`: override the tier's reasoning effort. Explicit `--effort` wins over `--budget`. `gpt-6-astra` and `gpt-6-sol` support every listed effort except `none`. `gpt-6-luna` rejects `none` and `ultra`. Other models depend on their catalog support.
-- `--model <model>`: exact Codex model ID; it overrides tier selection but not a supplied effort.
+- `--effort <none|low|medium|high|xhigh|max|ultra>`: override the tier's reasoning effort. Explicit `--effort` wins over `--budget`. The runner rejects an effort the catalog does not list for the resolved model.
+- `--model <model>`: exact Codex model ID, or a family name for its newest; it overrides tier selection but not a supplied effort.
 - `--sandbox <mode>`: `read-only`, `workspace-write`, or `danger-full-access`.
 - `--timeout <ms|30s|30m|2h>`: wall-clock limit; default is from `--budget` (medium = 90 min). Pass only if the user typed `--timeout`.
 - `--skill <name>`: run a meta-dev **protocol** (`workflow-skills/<name>/SKILL.md`).
@@ -63,34 +63,34 @@ Classify the task by scope, ambiguity, reversibility, and quality sensitivity. P
 | Cross-module behavior, ambiguous root cause, security/reliability review, migration, architecture work | `sol` / `high` | `read-only` for chat-only verdict; **`workspace-write` if any report/plan file is required** |
 | High-impact or difficult task with measurable quality criteria and evidence that `high` is insufficient | `sol` / `xhigh` | match the requested action (write path → `workspace-write`) |
 | Only the hardest quality-first work, after `xhigh` is demonstrably insufficient | `sol` / `max` | match the requested action (write path → `workspace-write`) |
-| Opt-in GPT-6 quality work: difficult implementation, architecture, or review | `astra` / `high` | match the requested action (write path → `workspace-write`) |
+| Opt-in top-model quality work: difficult implementation, architecture, or review | `astra` / `high` | match the requested action (write path → `workspace-write`) |
 
-| Tier | Model ID | Default effort |
+| Tier | Runs | Default effort |
 | --- | --- | --- |
-| `spark` | `gpt-5.3-codex-spark` | `low` |
-| `luna` | `gpt-6-luna` | `low` |
-| `terra` | `gpt-6-sol` | `medium` |
-| `sol` | `gpt-6-sol` | `high` |
-| `astra` | `gpt-6-astra` | `high` |
+| `spark` | newest Spark | `low` |
+| `luna` | newest Luna | `low` |
+| `terra` | newest Terra | `medium` |
+| `sol` | newest Sol | `high` |
+| `astra` | newest Astra | `high` |
 
-`gpt-6-astra` and `gpt-6-sol` support `low`, `medium`, `high`, `xhigh`, `max`, and `ultra`. They do not support `none`. `gpt-6-luna` supports `low`, `medium`, `high`, `xhigh`, and `max`. It does not support `none` or `ultra`. Use `low` for lightweight work, `medium` for balanced reasoning, and `high` for Sol and Astra quality defaults. Escalate to `xhigh` or `max` when evaluation criteria justify more reasoning. The Codex catalog describes `ultra` as maximum reasoning with automatic task delegation; select it deliberately for Astra or Sol work that warrants that behavior. It does not make the runner enable `--multi-agent` automatically. Never infer sandbox permissions from tier or effort.
+Supported efforts differ per model and come from the catalog; the runner rejects an unsupported one and lists the valid set. Escalate to `xhigh` or `max` when evaluation criteria justify more reasoning. `ultra` is maximum reasoning with automatic task delegation; select it deliberately. It does not make the runner enable `--multi-agent`. Never infer sandbox permissions from tier or effort.
 
 ### Chooser
 
-OpenAI's GPT-6 split: Astra is the top model for the hardest work. Sol is complex coding and professional work at lower cost. Luna is fast, high-volume everyday work. Codex CLI 0.155.1 publishes `gpt-6-astra`, `gpt-6-sol`, and `gpt-6-luna`. It has no `gpt-6-terra`. The terra role is ordinary `gpt-6-sol` at medium.
+Astra is the top model for the hardest work. Sol is complex coding and professional work at lower cost. Terra is ordinary everyday work. Luna is fast, high-volume work.
 
 | Role | Use it for | Do not use it for | Effort |
 | --- | --- | --- | --- |
-| Astra `gpt-6-astra` | Opt-in quality after Sol `high` / `xhigh` / `max` is not enough: hardest implementation, architecture, or review | Grep, inventory, bulk rename, ordinary fixes | Default `high`. `low`, `medium`, `high`, `xhigh`, `max`, `ultra`. Rejects `none` |
-| Sol `gpt-6-sol` | Plan, harden, review, cross-module behavior, ambiguous root cause, security | Mechanical sweeps and one-file lookups | Default `high`. Same menu as Astra. `xhigh` or `max` only when `high` is not enough. `ultra` only for maximum reasoning |
-| Terra role | Ordinary bugfix, known-scope feature, focused refactor, standard review | Architecture, security judgment, the hardest quality bar | `gpt-6-sol` at `medium`. Same id as Sol. Do not pass `gpt-6-terra` |
-| Luna `gpt-6-luna` | Read-only lookup, one-file mechanical edit, focused test diagnosis | Cross-module architecture and long judgment | Default `low`. `low`, `medium`, `high`, `xhigh`, `max`. Rejects `none` and `ultra` |
+| Astra | Opt-in quality after Sol `high` / `xhigh` / `max` is not enough: hardest implementation, architecture, or review | Grep, inventory, bulk rename, ordinary fixes | Default `high` |
+| Sol | Plan, harden, review, cross-module behavior, ambiguous root cause, security | Mechanical sweeps and one-file lookups | Default `high`; `xhigh` or `max` only when `high` is not enough |
+| Terra | Ordinary bugfix, known-scope feature, focused refactor, standard review | Architecture, security judgment, the hardest quality bar | Default `medium` |
+| Luna | Read-only lookup, one-file mechanical edit, focused test diagnosis | Cross-module architecture and long judgment | Default `low` |
 
-An explicit `--model` still wins, including a 5.6 id the caller types. The runner does not rewrite that id.
+An explicit `--model` still wins. The runner does not rewrite an exact id.
 
 These tier defaults apply with `--budget auto` or `medium`. Without explicit `--effort`, budget `low` selects `low` and budget `high` selects `xhigh`. `--model` replaces only the model ID; the selected tier/budget still supplies effort unless overridden. Project settings may opt in via `meta_dev.codex.models.<role>`, for example `{"tier":"astra","effort":"ultra"}`; shipped routes remain unchanged.
 
-**Availability is account- and CLI-dependent.** Codex CLI 0.155.1 lists `gpt-6-astra`, `gpt-6-sol`, and `gpt-6-luna`. It has no `gpt-6-terra`. The runner binds the terra role to `gpt-6-sol` at medium. Astra's catalog default is `medium`; the runner defaults the Astra tier to `high`. Catalog visibility is not a live account entitlement check; confirm model access in the target environment. Do not infer quota pools or limits from tier names.
+**Availability is account- and CLI-dependent.** A newer model can need a newer Codex CLI; update the CLI if an expected version is missing. A family the catalog does not list falls back to the id named in `scripts/codex-models.py`. Do not infer quota pools or limits from tier names.
 
 **Routing meta-dev work specifically** (these map to the harness's own stages):
 
@@ -102,7 +102,7 @@ These tier defaults apply with `--budget auto` or `medium`. Without explicit `--
 | Executing a phase file task-by-task | `terra` / `medium` | `--command meta-execute` |
 | Plan gap-scan (HARDEN) | `sol` / `high` | `--command meta-loop-gap` · **`workspace-write`** (report on disk) |
 | Architecture, security, ambiguous root cause | `sol` / `xhigh` | plain task · `--readonly` only if chat-only; **file/report → no `--readonly`** |
-| Explicit GPT-6 quality evaluation or difficult bounded task | `astra` / `high` (or explicitly selected effort) | plain task · sandbox follows deliverable |
+| Explicit top-model quality evaluation or difficult bounded task | `astra` / `high` (or explicitly selected effort) | plain task · sandbox follows deliverable |
 
 ### ⛔ Sandbox vs deliverable (mandatory)
 
@@ -144,7 +144,7 @@ ${PLUGIN_ROOT}/scripts/codex-headless-exec \
   -- <direct task with acceptance criteria>
 ```
 
-The runner maps tiers to the model IDs in Step 2 and forwards effort as `model_reasoning_effort`. It validates tier and effort before invoking Codex. It rejects `none` when the effective model is `gpt-6-astra` or `gpt-6-sol`, and rejects `none` and `ultra` when the effective model is `gpt-6-luna`, including an explicit `--model` override.
+The runner resolves the tier to a model ID, forwards effort as `model_reasoning_effort`, and validates both before invoking Codex, including for an explicit `--model` the catalog knows.
 
 **BINDING — host tool timeout.** Always background Codex workers — they routinely take 30–180 minutes. The runner owns the wall (`--budget`: low 30m / medium 90m / high 180m). A 5-second or 5-minute host bash/spawn timeout kills a healthy worker and wastes the tokens already spent.
 
@@ -159,7 +159,7 @@ ${PLUGIN_ROOT}/scripts/codex-headless-exec --tier astra --readonly -- "Review th
 # Explicit effort wins even over a low execution budget
 ${PLUGIN_ROOT}/scripts/codex-headless-exec --tier astra --effort ultra --budget low --readonly -- "Evaluate the supplied algorithm against the stated invariants."
 # Exact model override with balanced Astra reasoning
-${PLUGIN_ROOT}/scripts/codex-headless-exec --model gpt-6-astra --effort medium --readonly -- "Explain the supplied function."
+${PLUGIN_ROOT}/scripts/codex-headless-exec --model astra --effort medium --readonly -- "Explain the supplied function."
 ```
 
 ## Step 4: Report Results

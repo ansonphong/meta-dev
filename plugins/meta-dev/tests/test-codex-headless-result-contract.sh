@@ -13,6 +13,18 @@ cp "$TEST_DIR/fixtures/codex-exec-stub.sh" "$TMP_DIR/bin/codex"
 cp "$TEST_DIR/fixtures/codex-auth.json" "$TMP_DIR/codex-home/auth.json"
 chmod +x "$TMP_DIR/bin/codex"
 
+# Two versions per family, plus a hidden newer one that must never be picked.
+python3 - "$TMP_DIR/codex-home/models_cache.json" <<'PY'
+import json, sys
+full = ["low", "medium", "high", "xhigh", "max", "ultra"]
+models = [{"slug": slug, "visibility": "list",
+           "supported_reasoning_levels": [{"effort": e} for e in (full[:-1] if "luna" in slug else full)]}
+          for slug in ("gpt-6-astra", "gpt-6.3-astra", "gpt-6-sol", "gpt-6.2-sol", "gpt-6.1-terra",
+                       "gpt-5.6-terra", "gpt-6-luna", "gpt-5.3-codex-spark")]
+models.append({"slug": "gpt-9-astra", "visibility": "hide"})
+open(sys.argv[1], "w").write(json.dumps({"models": models}))
+PY
+
 run_stubbed() {
     local fixture="$1"
     local output="$2"
@@ -43,7 +55,7 @@ assert json.loads(wrapped["result"])["task_results"] == []
 args = argv.read_text().splitlines()
 assert "--output-schema" in args
 assert args[args.index("--output-schema") + 1] == str(schema)
-assert args[args.index("-m") + 1] == "gpt-6-sol"
+assert args[args.index("-m") + 1] == "gpt-6.1-terra"
 assert 'model_reasoning_effort="medium"' in args
 assert "exactly one entry for every assigned ledger handle" in runner.read_text()
 assert "never a slice wholesale" in runner.read_text()
@@ -55,7 +67,7 @@ assert "unfinished requirements" in prompt and "in blockers" in prompt
 assert "durability, not completion or a reason to return" in prompt
 for obsolete in ("One repair pass", "Cap 3 repair rounds", "STOP and report", "codex exec -m"):
     assert obsolete not in prompt, obsolete
-print("PASS: output schema, gpt-6-sol medium default, and legacy wrapper contract")
+print("PASS: output schema, newest-terra medium default, and legacy wrapper contract")
 print("PASS: actual runner prompt retains repair ownership and whole-task acceptance")
 PY
 
@@ -72,24 +84,25 @@ assert f'model_reasoning_effort="{sys.argv[3]}"' in args, args
 PY
 }
 
-assert_route gpt-6-astra high --tier astra
+assert_route gpt-6.3-astra high --tier astra
 for effort in low medium high xhigh max ultra; do
-    assert_route gpt-6-astra "$effort" --tier astra --effort "$effort"
+    assert_route gpt-6.3-astra "$effort" --tier astra --effort "$effort"
 done
 echo "PASS: Astra model, high tier default, and all six supported efforts forwarded"
 
 assert_route gpt-5.3-codex-spark low --tier spark
 assert_route gpt-6-luna low --tier luna
-assert_route gpt-6-sol medium --tier terra
-assert_route gpt-6-sol high --tier sol
-assert_route gpt-6-astra low --tier astra --budget low
-assert_route gpt-6-astra xhigh --tier astra --budget high
-assert_route gpt-6-astra ultra --tier astra --effort ultra --budget low
-assert_route gpt-6-astra medium --model gpt-6-astra
+assert_route gpt-6.1-terra medium --tier terra
+assert_route gpt-6.2-sol high --tier sol
+assert_route gpt-6.3-astra medium --model astra
+assert_route gpt-6.3-astra low --tier astra --budget low
+assert_route gpt-6.3-astra xhigh --tier astra --budget high
+assert_route gpt-6.3-astra ultra --tier astra --effort ultra --budget low
+assert_route gpt-6-astra medium --tier terra --model gpt-6-astra
 assert_route custom-model high --tier astra --model custom-model
 assert_route custom-model none --tier astra --model custom-model --effort none
 assert_route gpt-5.6-sol medium --tier terra --model gpt-5.6-sol
-echo "PASS: GPT-6 tier defaults, budget precedence, and explicit model overrides preserved"
+echo "PASS: newest-per-family tier defaults, budget precedence, and explicit model overrides preserved"
 
 assert_rejected() {
     local needle="$1"
@@ -102,9 +115,9 @@ assert_rejected() {
     grep -F "$needle" "$TMP_DIR/rejected.stderr" >/dev/null
 }
 
-assert_rejected "gpt-6-astra does not support --effort none" --tier astra --effort none
+assert_rejected "gpt-6.3-astra does not support --effort none" --tier astra --effort none
 assert_rejected "gpt-6-astra does not support --effort none" --tier terra --model gpt-6-astra --effort none
-assert_rejected "gpt-6-sol does not support --effort none" --tier sol --effort none
+assert_rejected "gpt-6.2-sol does not support --effort none" --tier sol --effort none
 assert_rejected "gpt-6-sol does not support --effort none" --model gpt-6-sol --effort none
 assert_rejected "gpt-6-luna does not support --effort none" --tier luna --effort none
 assert_rejected "gpt-6-luna does not support --effort ultra" --tier luna --effort ultra
