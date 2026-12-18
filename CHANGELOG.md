@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.35
+
+- Add `/deepseek-execute-cheaper` (`claude-headless-exec --backend cheaper`).
+  The default catalog row is DeepSeek V4.1 Flash 1214. Another model is a row
+  in `references/cheaper-models.tsv`. The official `/deep-execute` route is unchanged.
+- The cheaper key is `CHEAPER_INFERENCE_API_KEY`. The command does not read a key from the repo.
+
 ## 1.5.34
 
 - Remove the Codex `spark` tier. Mechanical work runs on Luna at low effort.

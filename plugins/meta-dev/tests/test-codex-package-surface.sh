@@ -111,10 +111,10 @@ for command in (plugin_root / "commands").glob("*.md"):
     body = text.split("---", 2)[2].strip() if text.startswith("---\n") else text.strip()
     if not redirect_re.fullmatch(body):
         canonical_commands.add(command.stem)
-assert len(canonical_commands) == 44, f"expected 44 canonical commands, found {len(canonical_commands)}"
+assert len(canonical_commands) == 45, f"expected 45 canonical commands, found {len(canonical_commands)}"
 helper_only = {"plan", "execute", "harden", "review", "diagnose", "ops"}
 assert native_dirs == canonical_commands | helper_only | {"command-router", "sniff-test"}
-assert len(native_dirs) == 52, f"expected 44 commands, 6 helpers, router, and sniff-test; found {len(native_dirs)}"
+assert len(native_dirs) == 53, f"expected 45 commands, 6 helpers, router, and sniff-test; found {len(native_dirs)}"
 sniff_skill = (skills_root / "sniff-test/SKILL.md").read_text(encoding="utf-8")
 assert "../../workflow-skills/sniff-test/SKILL.md" in sniff_skill
 assert "Do not edit the target" in sniff_skill
@@ -152,7 +152,7 @@ for name in sorted(native_dirs):
         if name != "runbook":
             assert generated_marker in text, f"{name}: generated command marker missing"
 assert implicit_skills == primary_skills, implicit_skills
-assert len(native_dirs - implicit_skills) == 43
+assert len(native_dirs - implicit_skills) == 44
 assert discovery_bytes < 1500, f"Codex discovery metadata is {discovery_bytes} bytes before cache prefix"
 
 generator = require_file("scripts/sync-codex-command-skills.py")

@@ -66,9 +66,9 @@ Do not attempt to work around the sandbox from the blocked session.
 ## The `*-execute` commands are one script and one flag
 
 Claude Code exposes `/fable-execute`, `/opus-execute`, `/sonnet-execute`,
-`/deep-execute` and `/glm-execute` as five slash commands. **They are not five
-things.** Each is a thin wrapper that ends up at the same script with a different
-`--backend`. In Codex, `$meta-dev:fable-execute` and its peers are exact native
+`/deep-execute`, `/deepseek-execute-cheaper`, and `/glm-execute` as slash
+commands on one script. **They are not separate runners.** Each is a thin
+wrapper that ends up at the same script with a different `--backend`. In Codex, `$meta-dev:fable-execute` and its peers are exact native
 skills that adapt these command procedures. When already inside this skill,
 run the script directly:
 
@@ -78,6 +78,7 @@ run the script directly:
 | `/opus-execute`   | `opus`   | `claude-opus-5-5` (default; `--model` forwards any Opus id) | bounded implementation slice or independent review |
 | `/sonnet-execute` | `sonnet` | `claude-sonnet-5` | bounded implementation or review |
 | `/deep-execute`   | `deep`   | `deepseek-flash` (V4.1 Flash 1017, Max reasoning by default; `--pro` → `deepseek-v4-pro`; `--vision` → same multimodal Flash) | selected by user or configured eligible pool |
+| `/deepseek-execute-cheaper` | `cheaper` | `deepseek-v4.1-flash-1214` (catalog default; `--model` selects another row in `references/cheaper-models.tsv`) | explicit only; not the automatic DeepSeek route |
 | `/glm-execute`    | `glm`    | `glm-5.2`         | selected by user or configured eligible pool |
 
 Resolve backend eligibility and pauses from the JSON cascade. No account-specific
@@ -87,8 +88,8 @@ per-task verification and progress without forcing a nested worker per checkbox.
 See `references/work-ladder.md` and `references/adaptive-workflow.md`.
 
 `sonnet`/`opus`/`fable` are **real Anthropic via your ambient Claude login** —
-no API key. `deep` needs `DEEPSEEK_API_KEY`, `glm` needs `GLM_API_KEY`; the doctor
-reports which are visible. Confirm actual model access, supported context size,
+no API key. `deep` needs `DEEPSEEK_API_KEY`, `cheaper` needs `CHEAPER_INFERENCE_API_KEY`,
+`glm` needs `GLM_API_KEY`; the doctor reports which are visible. Do not print those values. Confirm actual model access, supported context size,
 and billing with the target host. A separate process is not a cost guarantee.
 
 Four commands are **not** on this script and take their own: `/codex-execute` →

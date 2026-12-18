@@ -79,6 +79,7 @@ else warn "ambient Claude login directory absent — subscription workers (opus/
 
 # 4. Optional API backends.
 [ -n "${DEEPSEEK_API_KEY:-}" ] && good "DEEPSEEK_API_KEY visible" || warn "DEEPSEEK_API_KEY unset (deep backend unavailable)"
+[ -n "${CHEAPER_INFERENCE_API_KEY:-}" ] && good "CHEAPER_INFERENCE_API_KEY visible" || warn "CHEAPER_INFERENCE_API_KEY unset (cheaper backend unavailable)"
 [ -n "${GLM_API_KEY:-}" ]      && good "GLM_API_KEY visible"      || warn "GLM_API_KEY unset (glm backend unavailable)"
 
 # 5. Plugin cache freshness.

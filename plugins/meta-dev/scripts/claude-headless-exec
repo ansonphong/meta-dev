@@ -4,7 +4,7 @@
 #                        specified backend (deepseek, glm, sonnet, opus, fable).
 #
 # Usage:
-#   claude-headless-exec --backend deep|glm|sonnet|opus|fable [options] -- <prompt>
+#   claude-headless-exec --backend deep|cheaper|glm|sonnet|opus|fable [options] -- <prompt>
 #
 # Options:
 #   --backend deep|glm      Required. Backend to use.
@@ -32,6 +32,8 @@
 # Backend defaults:
 #   deep   → deepseek-flash (V4.1 Flash 1017; text + images), effort max
 #            --pro → deepseek-v4-pro; --vision is a Flash compatibility flag
+#   cheaper → first row of references/cheaper-models.tsv (DeepSeek V4.1 Flash 1214),
+#            effort max. --model <short|catalog id>. No --flash/--pro/--vision.
 #   glm    → glm-5.2 (opus/sonnet/subagent), glm-4.5 (haiku) — routed via local beta-strip proxy
 #   sonnet → claude-sonnet-5-5; REAL Anthropic via ambient login (1M context)
 #   opus   → claude-opus-5-5; REAL Anthropic via ambient login (1M context)
@@ -47,6 +49,7 @@
 #
 # Prerequisites:
 #   - DEEPSEEK_API_KEY env var (for --backend deep)
+#   - CHEAPER_INFERENCE_API_KEY env var (for --backend cheaper; Windows user variable)
 #   - GLM_API_KEY env var (for --backend glm)
 #   - --backend sonnet|opus|fable needs NO key — it uses your ambient Claude login
 #   - claude CLI on PATH
@@ -81,6 +84,31 @@ BACKEND_HAIKU_MODEL[deep]="deepseek-flash"
 BACKEND_SUBAGENT_MODEL[deep]="deepseek-flash"
 BACKEND_EFFORT[deep]="max"
 BACKEND_LABEL[deep]="DeepSeek"
+
+# Cheaper Inference: one Anthropic-compatible host, many catalog ids.
+# references/cheaper-models.tsv is the list. The first data row is the default.
+# A new model is a new row, then --model <short>. All four Claude Code slots
+# are pinned to the selected id after argument parsing.
+declare -A CHEAPER_MODEL_ID
+CHEAPER_DEFAULT_ID=""
+CHEAPER_MODELS_FILE="$PLUGIN_ROOT/references/cheaper-models.tsv"
+if [[ -f "$CHEAPER_MODELS_FILE" ]]; then
+    while IFS=$'\t' read -r _short _catalog_id _rest || [[ -n "${_short:-}" ]]; do
+        [[ -z "${_short:-}" || "$_short" == \#* ]] && continue
+        CHEAPER_MODEL_ID["$_short"]="$_catalog_id"
+        if [[ -z "$CHEAPER_DEFAULT_ID" ]]; then
+            CHEAPER_DEFAULT_ID="$_catalog_id"
+        fi
+    done < "$CHEAPER_MODELS_FILE"
+fi
+BACKEND_BASE_URL[cheaper]="https://api.cheaperinference.com"
+BACKEND_AUTH_KEY_ENV[cheaper]="CHEAPER_INFERENCE_API_KEY"
+BACKEND_OPUS_MODEL[cheaper]="$CHEAPER_DEFAULT_ID"
+BACKEND_SONNET_MODEL[cheaper]="$CHEAPER_DEFAULT_ID"
+BACKEND_HAIKU_MODEL[cheaper]="$CHEAPER_DEFAULT_ID"
+BACKEND_SUBAGENT_MODEL[cheaper]="$CHEAPER_DEFAULT_ID"
+BACKEND_EFFORT[cheaper]="max"
+BACKEND_LABEL[cheaper]="Cheaper-Inference"
 
 BACKEND_BASE_URL[glm]="https://api.z.ai/api/anthropic"   # real upstream; worker talks to the local beta-strip proxy (see GLM_PROXY block below)
 BACKEND_AUTH_KEY_ENV[glm]="GLM_API_KEY"
@@ -171,11 +199,11 @@ show_help() {
 ╚══════════════════════════════════════════════════════════════════════════╝
 
 Usage:
-  claude-headless-exec --backend deep|glm|sonnet|opus|fable [options] -- <prompt>
+  claude-headless-exec --backend deep|cheaper|glm|sonnet|opus|fable [options] -- <prompt>
 
 Required:
   --backend <name>           Backend to execute on:
-                             deep | glm | sonnet | opus | fable
+                             deep | cheaper | glm | sonnet | opus | fable
                              (sonnet/opus/fable = real Anthropic, ambient login)
 
 Options:
@@ -189,7 +217,7 @@ Options:
   --vision                  DeepSeek-only: force deepseek-flash (same as --flash)
                             (multimodal; JPEG/PNG/GIF/WebP. Exclusive vs --flash/--pro)
   --effort <level>          Thinking effort: low|medium|high|xhigh|max
-                            (per-backend default: sonnet/opus/fable=high, glm=high, deep=max)
+                            (per-backend default: sonnet/opus/fable=high, glm=high, deep=max, cheaper=max)
   --budget auto|low|medium|high
                             Depth cap (default auto → medium at the runner).
                             Turns/wall/don't-wander rules. NOT --effort and
@@ -226,6 +254,8 @@ Backend defaults (model · effort):
   deep   → deepseek-flash           (DeepSeek API · V4.1 Flash 1017 · effort max)
            --pro / --tier pro → deepseek-v4-pro
            --vision / --tier vision → deepseek-flash (text + images)
+  cheaper → deepseek-v4.1-flash-1214 (Cheaper Inference · catalog default · effort max)
+           --model <short|id> from references/cheaper-models.tsv
   glm    → glm-5.2                    (Z.AI API · effort high · via local beta-strip proxy)
   sonnet → claude-sonnet-5-5        (Anthropic · ambient login · effort high)
   opus   → claude-opus-5-5          (Anthropic · ambient login · effort high)
@@ -242,9 +272,12 @@ Examples:
   claude-headless-exec --backend fable --repo app -- "Untangle the hardest coherence bug"
   claude-headless-exec --backend deep --model deepseek-flash -- \
     "Rename getCwd across the project"  # same as --flash
+  claude-headless-exec --backend cheaper --repo app -- "Bounded task on Flash 1214"
+  claude-headless-exec --backend cheaper --model 1214 -- "Same default, named from the catalog"
 
 Prerequisites:
   DEEPSEEK_API_KEY env var (for --backend deep)
+  CHEAPER_INFERENCE_API_KEY env var (for --backend cheaper)
   GLM_API_KEY env var (for --backend glm)
   --backend sonnet|opus|fable needs NO key (uses ambient Claude login)
   claude CLI on PATH
@@ -350,14 +383,14 @@ done
 
 # ── Validate ────────────────────────────────────────────────────────────
 if [[ -z "$BACKEND" ]]; then
-    echo "[ERROR] --backend is required. Use 'deep', 'glm', or 'sonnet'." >&2
+    echo "[ERROR] --backend is required. Use 'deep', 'cheaper', 'glm', 'sonnet', 'opus', or 'fable'." >&2
     echo "        Run with --help for usage." >&2
     exit 1
 fi
 
-if [[ "$BACKEND" != "deep" && "$BACKEND" != "glm" && "$BACKEND" != "sonnet" \
-      && "$BACKEND" != "opus" && "$BACKEND" != "fable" ]]; then
-    echo "[ERROR] Unknown backend '$BACKEND'. Use 'deep', 'glm', 'sonnet', 'opus', or 'fable'." >&2
+if [[ "$BACKEND" != "deep" && "$BACKEND" != "cheaper" && "$BACKEND" != "glm" \
+      && "$BACKEND" != "sonnet" && "$BACKEND" != "opus" && "$BACKEND" != "fable" ]]; then
+    echo "[ERROR] Unknown backend '$BACKEND'. Use 'deep', 'cheaper', 'glm', 'sonnet', 'opus', or 'fable'." >&2
     exit 1
 fi
 
@@ -386,6 +419,16 @@ AUTH_KEY=""
 if [[ -n "$AUTH_KEY_ENV" ]]; then
     AUTH_KEY="${!AUTH_KEY_ENV:-}"
     if [[ -z "$AUTH_KEY" ]]; then
+        if [[ "$BACKEND" == "cheaper" ]]; then
+            cat <<EOF >&2
+[ERROR] $AUTH_KEY_ENV is not set.
+
+Set $AUTH_KEY_ENV as a user environment variable, in the same place as DEEPSEEK_API_KEY.
+Do not paste the key into chat, the repo, or a shell profile.
+
+EOF
+            exit 1
+        fi
         cat <<EOF >&2
 [ERROR] $AUTH_KEY_ENV is not set.
 
@@ -454,6 +497,12 @@ if [[ "$VISION_FLAG" == "1" ]]; then
     fi
     TIER="vision"
 fi
+# Official DeepSeek tier flags must not silently fall through onto a catalog model.
+if [[ "$BACKEND" == "cheaper" && -n "$TIER" ]]; then
+    echo "[ERROR] --flash, --pro, --vision, and --tier are official DeepSeek flags." >&2
+    echo "        --backend cheaper takes --model from references/cheaper-models.tsv." >&2
+    exit 1
+fi
 # --tier is DeepSeek-only sugar (flash|pro|vision). --model always wins when both set.
 if [[ -n "$TIER" ]]; then
     if [[ "$BACKEND" != "deep" ]]; then
@@ -472,8 +521,28 @@ if [[ -n "$TIER" ]]; then
         esac
     fi
 fi
+if [[ "$BACKEND" == "cheaper" ]]; then
+    if [[ -z "$CHEAPER_DEFAULT_ID" ]]; then
+        echo "[ERROR] Cheaper model catalog is empty: $CHEAPER_MODELS_FILE" >&2
+        exit 1
+    fi
+    if [[ "$MODEL_EXPLICIT" != "1" ]]; then
+        MODEL="$CHEAPER_DEFAULT_ID"
+    elif [[ -n "${CHEAPER_MODEL_ID[$MODEL]:-}" ]]; then
+        MODEL="${CHEAPER_MODEL_ID[$MODEL]}"
+    else
+        echo "[WARN] --model '$MODEL' is not a short name in cheaper-models.tsv; sending it as the catalog id." >&2
+    fi
+fi
 if [[ -z "$MODEL" ]]; then
     MODEL="${BACKEND_SONNET_MODEL[$BACKEND]}"
+fi
+# Cheaper: the selected catalog id is the worker and every nested slot.
+if [[ "$BACKEND" == "cheaper" ]]; then
+    BACKEND_OPUS_MODEL[cheaper]="$MODEL"
+    BACKEND_SONNET_MODEL[cheaper]="$MODEL"
+    BACKEND_HAIKU_MODEL[cheaper]="$MODEL"
+    BACKEND_SUBAGENT_MODEL[cheaper]="$MODEL"
 fi
 # Opus: an explicit --model is the worker and the nested Opus/subagent pin.
 # It is not rewritten to the omitted-model default and not checked against a list.
@@ -559,7 +628,7 @@ settings = {
         "PostToolUse": [{"matcher": "Edit|Write|MultiEdit", "hooks": [cmd("worker-manifest-record.sh")]}],
     }
 }
-if sys.argv[3] == "deep":
+if sys.argv[3] in ("deep", "cheaper"):
     settings["alwaysThinkingEnabled"] = True
 with open(settings_file, "w") as output:
     json.dump(settings, output)
@@ -655,8 +724,9 @@ else
     )
 fi
 
-# DeepSeek must not inherit MAX_THINKING_TOKENS=0, which disables thinking.
-if [[ "$BACKEND" == "deep" ]]; then
+# DeepSeek and the Cheaper Inference catalog must not inherit MAX_THINKING_TOKENS=0,
+# which disables thinking.
+if [[ "$BACKEND" == "deep" || "$BACKEND" == "cheaper" ]]; then
     ENV_UNSET+=(-u MAX_THINKING_TOKENS)
 fi
 
