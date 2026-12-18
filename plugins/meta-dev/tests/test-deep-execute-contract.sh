@@ -43,7 +43,7 @@ import sys
 
 root = Path(sys.argv[1])
 required = {
-    "commands/deep-execute.md": [
+    "commands/deepseek-exec.md": [
         "default deepseek-flash (V4.1 Flash 1017)",
         "**Default model: `deepseek-flash`; default reasoning: `max`.**",
         "Flash-first",
@@ -74,7 +74,7 @@ required = {
     ],
 }
 forbidden = {
-    "commands/deep-execute.md": [
+    "commands/deepseek-exec.md": [
         "**Default model: `deepseek-v4-pro`**",
         "Pro-first",
         "default: **`pro`**",

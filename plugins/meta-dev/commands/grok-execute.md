@@ -8,7 +8,7 @@ description: "Run a bounded direct task with headless Grok Build. Default grok-4
 
 Spawn a headless **xAI Grok** worker (`grok --prompt-file … --output-format json`) to run a task, then report the result back. You stay on your current host for orchestration while Grok does a bounded, focused job.
 
-Uses `scripts/grok-headless-exec` under the hood, which emits the **same clean result contract** as `claude-headless-exec` and `codex-headless-exec` (`OUTPUT_FILE` = `{is_error, subtype, num_turns, duration_ms, session_id, result, usage, backend, stop_reason}`), so it plugs into `/auto-execute` exactly like `/deep-execute`, `/glm-execute`, and `/codex-execute`.
+Uses `scripts/grok-headless-exec` under the hood, which emits the **same clean result contract** as `claude-headless-exec` and `codex-headless-exec` (`OUTPUT_FILE` = `{is_error, subtype, num_turns, duration_ms, session_id, result, usage, backend, stop_reason}`), so it plugs into `/auto-execute` exactly like `/deepseek-exec`, `/glm-execute`, and `/codex-execute`.
 
 ## Harness — Grok has meta-dev; this worker is not Claude Code
 
@@ -16,7 +16,7 @@ meta-dev is installed on **Claude Code, Codex, and Grok Build**. Interactive Gro
 
 This command spawns **headless** Grok (`grok --prompt-file`). That is still Grok Build, so it **loads the same plugins/skills** as the TUI. It is **not** a Claude Code process, so it does **not** run Claude's slash-command engine (`commands/*.md` + `$ARGUMENTS`).
 
-`/deep-execute`, `/opus-execute`, `/sonnet-execute`, `/fable-execute`, and `/glm-execute` spawn a full **Claude Code** instance — those workers *can* be told "run `/loop-gap` on this plan". A Grok worker cannot.
+`/deepseek-exec`, `/opus-execute`, `/sonnet-execute`, `/fable-execute`, and `/glm-execute` spawn a full **Claude Code** instance — those workers *can* be told "run `/loop-gap` on this plan". A Grok worker cannot.
 
 **Brief this worker with a direct task**, or tell it to follow a named Grok skill / `SKILL.md` path. Say *"Fix the failing test in Z"* or *"Audit X for gap class Y and report findings"* — not *"run `/loop-gap` on this plan"* as if this were Claude Code. Let it own the assigned coherent slice. Delegate only authorized independent work within the shared worker cap. The runner injects a Grok brief (`references/execute-briefs.md`). Do not reuse a DeepSeek or Codex paragraph. Host loading and routing: `references/work-ladder.md` and `references/adaptive-workflow.md`.
 

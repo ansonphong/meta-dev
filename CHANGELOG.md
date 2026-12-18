@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.37
+
+- Rename `/deep-execute` to `/deepseek-exec` and `/deepseek-execute-cheaper` to `/deepseek-exec-cheaper`.
+- The shell switches are `claude-deepseek` and `claude-deepseek-cheaper`. `claude-deep` still sources `claude-deepseek`.
+
 ## 1.5.36
 
 - Read `DEEPSEEK_API_KEY`, `CHEAPER_INFERENCE_API_KEY`, and `GLM_API_KEY` from the process environment, then the Windows user environment, then the Windows process environment. The value stays in the child process.

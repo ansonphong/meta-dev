@@ -60,7 +60,7 @@ else
   bad "help still names the official DeepSeek default"
 fi
 
-MISSING="$(env -u CHEAPER_INFERENCE_API_KEY "$PLUGIN_ROOT/scripts/claude-headless-exec" --backend cheaper --readonly -- "nope" 2>&1 || true )"
+MISSING="$(env -u CHEAPER_INFERENCE_API_KEY -u DEEPSEEK_API_KEY PATH="/usr/bin:/bin" "$PLUGIN_ROOT/scripts/claude-headless-exec" --backend cheaper --readonly -- "nope" 2>&1 || true )"
 if echo "$MISSING" | grep -q 'CHEAPER_INFERENCE_API_KEY is not set' \
   && ! echo "$MISSING" | grep -q 'bashrc'; then
   ok "missing key points at the environment variable"

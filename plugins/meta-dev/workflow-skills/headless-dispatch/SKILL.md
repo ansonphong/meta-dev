@@ -1,6 +1,6 @@
 ---
 name: headless-dispatch
-description: "Dispatch a Claude Code headless worker from a non-Claude harness such as Codex or Grok. Codex exposes fable-execute, opus-execute, sonnet-execute, deep-execute, and glm-execute as exact native command skills; all are one script and one --backend flag, mapped below. Use when asked to run a task on fable, opus, sonnet, deepseek, or glm from Codex, spawn a headless/background worker, or hand work off the main thread. Covers network egress, .git writability, doctor preflight, and shell invocation."
+description: "Dispatch a Claude Code headless worker from a non-Claude harness such as Codex or Grok. Codex exposes fable-execute, opus-execute, sonnet-execute, deepseek-exec, deepseek-exec-cheaper, and glm-execute as exact native command skills; all are one script and one --backend flag, mapped below. Use when asked to run a task on fable, opus, sonnet, deepseek, or glm from Codex, spawn a headless/background worker, or hand work off the main thread. Covers network egress, .git writability, doctor preflight, and shell invocation."
 allowed-tools: [Read, Bash, Glob, Grep]
 ---
 
@@ -66,7 +66,7 @@ Do not attempt to work around the sandbox from the blocked session.
 ## The `*-execute` commands are one script and one flag
 
 Claude Code exposes `/fable-execute`, `/opus-execute`, `/sonnet-execute`,
-`/deep-execute`, `/deepseek-execute-cheaper`, and `/glm-execute` as slash
+`/deepseek-exec`, `/deepseek-exec-cheaper`, and `/glm-execute` as slash
 commands on one script. **They are not separate runners.** Each is a thin
 wrapper that ends up at the same script with a different `--backend`. In Codex, `$meta-dev:fable-execute` and its peers are exact native
 skills that adapt these command procedures. When already inside this skill,
@@ -77,8 +77,8 @@ run the script directly:
 | `/fable-execute`  | `fable`  | `claude-fable-5-2` (default; `--model` forwards any Fable id, including `claude-fable-5` and `claude-fable-5-1`) | explicit user authorization |
 | `/opus-execute`   | `opus`   | `claude-opus-5-5` (default; `--model` forwards any Opus id) | bounded implementation slice or independent review |
 | `/sonnet-execute` | `sonnet` | `claude-sonnet-5` | bounded implementation or review |
-| `/deep-execute`   | `deep`   | `deepseek-flash` (V4.1 Flash 1017, Max reasoning by default; `--pro` → `deepseek-v4-pro`; `--vision` → same multimodal Flash) | selected by user or configured eligible pool |
-| `/deepseek-execute-cheaper` | `cheaper` | `deepseek-v4.1-flash-1214` (catalog default; `--model` selects another row in `references/cheaper-models.tsv`) | explicit only; not the automatic DeepSeek route |
+| `/deepseek-exec`   | `deep`   | `deepseek-flash` (V4.1 Flash 1017, Max reasoning by default; `--pro` → `deepseek-v4-pro`; `--vision` → same multimodal Flash) | selected by user or configured eligible pool |
+| `/deepseek-exec-cheaper` | `cheaper` | `deepseek-v4.1-flash-1214` (catalog default; `--model` selects another row in `references/cheaper-models.tsv`) | explicit only; not the automatic DeepSeek route |
 | `/glm-execute`    | `glm`    | `glm-5.2`         | selected by user or configured eligible pool |
 
 Resolve backend eligibility and pauses from the JSON cascade. No account-specific
