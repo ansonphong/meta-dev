@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.36
+
+- Read `DEEPSEEK_API_KEY`, `CHEAPER_INFERENCE_API_KEY`, and `GLM_API_KEY` from the process environment, then the Windows user environment, then the Windows process environment. The value stays in the child process.
+- WSL no longer needs a second copy of those keys. The missing-key text names the Windows user variable and does not ask for a shell profile.
+
 ## 1.5.35
 
 - Add `/deepseek-execute-cheaper` (`claude-headless-exec --backend cheaper`).

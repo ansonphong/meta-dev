@@ -413,33 +413,22 @@ fi
 
 # ── Validate API key ────────────────────────────────────────────────────
 # Backends with an empty key-env (sonnet) authenticate via the ambient
-# Ambient Claude login — no API key to validate, so skip this block entirely.
+# Claude login — no API key to validate, so skip this block entirely.
+# Keyed backends resolve process env, then Windows User via
+# powershell.exe -NoProfile -NonInteractive, then Windows Process.
+# shellcheck source=lib/resolve-auth-key.sh
+source "$SCRIPT_DIR/lib/resolve-auth-key.sh"
 AUTH_KEY_ENV="${BACKEND_AUTH_KEY_ENV[$BACKEND]}"
 AUTH_KEY=""
 if [[ -n "$AUTH_KEY_ENV" ]]; then
-    AUTH_KEY="${!AUTH_KEY_ENV:-}"
+    AUTH_KEY="$(resolve_auth_key "$AUTH_KEY_ENV" || true)"
     if [[ -z "$AUTH_KEY" ]]; then
-        if [[ "$BACKEND" == "cheaper" ]]; then
-            cat <<EOF >&2
-[ERROR] $AUTH_KEY_ENV is not set.
-
-Set $AUTH_KEY_ENV as a user environment variable, in the same place as DEEPSEEK_API_KEY.
-Do not paste the key into chat, the repo, or a shell profile.
-
-EOF
-            exit 1
-        fi
         cat <<EOF >&2
 [ERROR] $AUTH_KEY_ENV is not set.
 
-The $AUTH_KEY_ENV environment variable is required for --backend $BACKEND.
-Set it with:
-
-  export $AUTH_KEY_ENV="your-api-key"
-
-Then persist in ~/.bashrc:
-
-  echo 'export $AUTH_KEY_ENV="your-api-key"' >> ~/.bashrc
+Set $AUTH_KEY_ENV as a Windows user environment variable.
+WSL reads that Windows user value when this process does not already have it.
+Do not paste the key into chat, the repo, or a shell profile.
 
 EOF
         exit 1

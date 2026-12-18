@@ -10,7 +10,7 @@ Same brief, budget, readonly, commit, and report rules as `/deep-execute`. This 
 
 - Runner: `claude-headless-exec --backend cheaper`
 - URL: `https://api.cheaperinference.com` with no `/v1`
-- Key: `CHEAPER_INFERENCE_API_KEY`, the Windows user variable next to `DEEPSEEK_API_KEY`. Do not paste it into chat, the repo, or a shell profile.
+- Key: `CHEAPER_INFERENCE_API_KEY`, the Windows user variable next to `DEEPSEEK_API_KEY`. WSL reads that Windows user value when the process does not already have it. Do not paste it into chat, the repo, or a shell profile.
 - Models live in `references/cheaper-models.tsv`. The first row is the default: `1214` → `deepseek-v4.1-flash-1214`.
 - `--model` takes that short name or an exact catalog id. A new model is a new row. A separate slash command is optional.
 - `--flash`, `--pro`, `--vision`, and `--tier` are official DeepSeek flags and are refused here.

@@ -10,7 +10,7 @@ description: Execute a task via headless DeepSeek Claude Code — default deepse
 
 Spawn a headless Claude Code worker on the **DeepSeek** backend to execute a task, then report the results back. The worker runs independently — you stay on your current backend for orchestration while DeepSeek does the work.
 
-Uses `scripts/claude-headless-exec --backend deep` under the hood.
+Uses `scripts/claude-headless-exec --backend deep` under the hood. The official route stays `https://api.deepseek.com/anthropic` with model `deepseek-flash`.
 
 **Default model: `deepseek-flash`; default reasoning: `max`.** The canonical API ID serves **DeepSeek-V4.1-Flash-1017** (verified 2026-10-30). It supports text and images with a **1M** context window. `--pro` selects the separate `deepseek-v4-pro` (V4 Pro 0813), which does not support vision. `--vision` remains a compatibility flag for the same multimodal Flash model. Legacy API IDs `deepseek-v4-flash` and `deepseek-v4-flash-vision-exp` are accepted by DeepSeek as aliases to Flash 1017; prefer `deepseek-flash` for new calls.
 
@@ -175,4 +175,4 @@ When execution completes:
 - The headless worker runs with the tools specified (default: Read,Write,Edit,Bash,Grep,Glob)
 - `--readonly` restricts to Read,Glob,Grep — use for audits/reviews
 - For authorized edits, the worker commits only its scoped files; read-only work creates no commit.
-- DeepSeek API key must be set (`DEEPSEEK_API_KEY` env var) — the script checks this
+- DeepSeek API key is the Windows user variable `DEEPSEEK_API_KEY`. WSL reads that Windows user value when the process does not already have it. Do not paste it into chat, the repo, or a shell profile.

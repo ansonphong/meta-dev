@@ -77,10 +77,20 @@ CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 if [ -d "$CLAUDE_CONFIG_DIR" ]; then good "ambient Claude login directory present"
 else warn "ambient Claude login directory absent — subscription workers (opus/fable/sonnet) may not authenticate"; fi
 
-# 4. Optional API backends.
-[ -n "${DEEPSEEK_API_KEY:-}" ] && good "DEEPSEEK_API_KEY visible" || warn "DEEPSEEK_API_KEY unset (deep backend unavailable)"
-[ -n "${CHEAPER_INFERENCE_API_KEY:-}" ] && good "CHEAPER_INFERENCE_API_KEY visible" || warn "CHEAPER_INFERENCE_API_KEY unset (cheaper backend unavailable)"
-[ -n "${GLM_API_KEY:-}" ]      && good "GLM_API_KEY visible"      || warn "GLM_API_KEY unset (glm backend unavailable)"
+# 4. Optional API backends. Same lookup as claude-headless-exec.
+# Print present or absent only. Never print the value.
+# shellcheck source=lib/resolve-auth-key.sh
+source "$SCRIPT_DIR/lib/resolve-auth-key.sh"
+report_key() {
+  local name="$1" value
+  value="$(resolve_auth_key "$name" || true)"
+  if [ -n "$value" ]; then good "$name present"
+  else warn "$name absent (set the Windows user variable; do not write a shell profile)"
+  fi
+}
+report_key DEEPSEEK_API_KEY
+report_key CHEAPER_INFERENCE_API_KEY
+report_key GLM_API_KEY
 
 # 5. Plugin cache freshness.
 LOCAL_V="$(python3 -c "import json; print(json.load(open('$PLUGIN_ROOT/.claude-plugin/plugin.json'))['version'])" 2>/dev/null || echo '?')"
