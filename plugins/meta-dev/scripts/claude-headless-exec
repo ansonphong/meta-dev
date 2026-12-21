@@ -614,7 +614,8 @@ def cmd(name):
 settings = {
     "hooks": {
         "PreToolUse":  [{"matcher": "Bash",              "hooks": [cmd("worker-git-guard.sh")]}],
-        "PostToolUse": [{"matcher": "Edit|Write|MultiEdit", "hooks": [cmd("worker-manifest-record.sh")]}],
+        "PostToolUse": [{"matcher": "Edit|Write|MultiEdit", "hooks": [cmd("worker-manifest-record.sh")]},
+                        {"matcher": "*", "hooks": [cmd("worker-steer.sh")]}],
     }
 }
 if sys.argv[3] in ("deep", "cheaper"):

@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""headless-tail — live summary of a claude-headless-exec worker, and a way to poke it.
+
+Usage:
+  headless-tail                      newest run in /tmp
+  headless-tail <run>                run = OUTPUT_FILE, its .raw, or a substring (e.g. 212305)
+  headless-tail <run> -n 20          show the last 20 tool calls (default 12)
+  headless-tail <run> --steer "msg"  deliver msg to the worker after its next tool call
+  headless-tail --list               recent runs, one line each
+
+Reads <OUTPUT_FILE>.raw (stream-json), .manifest.jsonl (edited paths) and the
+worker-settings file mtime (start time). Read-only except --steer.
+"""
+import glob, json, os, sys, time
+
+def runs():
+    return sorted(glob.glob('/tmp/claude-headless-*.json.raw'), key=os.path.getmtime, reverse=True)
+
+def resolve(arg):
+    if not arg:
+        r = runs()
+        return r[0][:-4] if r else None
+    if arg.endswith('.raw'):
+        return arg[:-4]
+    if os.path.exists(arg + '.raw'):
+        return arg
+    for r in runs():
+        if arg in r:
+            return r[:-4]
+    return None
+
+def alive(base):
+    pid = base.rsplit('-', 1)[-1].split('.')[0]
+    return pid.isdigit() and os.path.exists(f'/proc/{pid}')
+
+def summarize(base, ntail):
+    raw = base + '.raw'
+    start_f = base + '.worker-settings.json'
+    start = os.path.getmtime(start_f) if os.path.exists(start_f) else os.path.getctime(raw)
+    now = time.time()
+    msgs = think = 0
+    model = None
+    calls, edits, result, last_think, last_text = [], [], None, '', ''
+    first_edit = None
+    for line in open(raw, errors='replace'):
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        t = e.get('type')
+        if t == 'system' and e.get('model'):
+            model = e['model']
+        elif t == 'result':
+            result = e
+        elif t == 'assistant':
+            msgs += 1
+            for c in e['message'].get('content', []):
+                ct = c.get('type')
+                if ct == 'thinking':
+                    think += len(c.get('thinking', ''))
+                    last_think = c.get('thinking', '')
+                elif ct == 'text':
+                    last_text = c.get('text', '')
+                elif ct == 'tool_use':
+                    i = c.get('input', {})
+                    arg = i.get('file_path') or i.get('command') or i.get('pattern') or ''
+                    calls.append((msgs, c['name'], ' '.join(str(arg).split())[:120]))
+                    if c['name'] in ('Write', 'Edit', 'MultiEdit'):
+                        edits.append(i.get('file_path', ''))
+                        first_edit = first_edit or msgs
+    idle = now - os.path.getmtime(raw)
+    state = 'DONE' if result else ('RUNNING' if alive(base) else 'DEAD (no result)')
+    print(f'{os.path.basename(base)}  [{state}]  model={model}')
+    print(f'elapsed {int((now-start)/60)}m | msgs {msgs} | tool calls {len(calls)} | '
+          f'edits {len(edits)} (first at msg {first_edit}) | stream idle {int(idle)}s | '
+          f'thinking {think//max(msgs,1)} chars/msg')
+    if msgs:
+        print(f'pace {((now if not result else os.path.getmtime(raw))-start)/msgs:.0f}s per message')
+    if edits:
+        print('edited: ' + ', '.join(sorted({os.path.basename(p) for p in edits})))
+    print('-- last tool calls --')
+    for m, name, arg in calls[-ntail:]:
+        print(f'  #{m:<4}{name:<6}{arg}')
+    if last_think:
+        print('-- latest thinking (tail) --')
+        print('  ' + ' '.join(last_think.split())[-400:])
+    if result:
+        print(f"-- result: {result.get('subtype')} turns={result.get('num_turns')} "
+              f"cost=${result.get('total_cost_usd')} --")
+        print('  ' + ' '.join(str(result.get('result', '')).split())[:600])
+    elif last_text:
+        print('-- latest text --\n  ' + ' '.join(last_text.split())[:300])
+    for f in sorted(glob.glob(base + '.steer*')):
+        print(f'steer file: {os.path.basename(f)}')
+
+def main(argv):
+    if '--list' in argv:
+        for r in runs()[:15]:
+            b = r[:-4]
+            print(f"{time.strftime('%H:%M', time.localtime(os.path.getmtime(r)))}  "
+                  f"{'RUNNING' if alive(b) else '       '}  {os.path.basename(b)}")
+        return 0
+    ntail, steer, pos = 12, None, []
+    it = iter(argv)
+    for a in it:
+        if a == '-n':
+            ntail = int(next(it))
+        elif a == '--steer':
+            steer = next(it)
+        elif a in ('-h', '--help'):
+            print(__doc__); return 0
+        else:
+            pos.append(a)
+    base = resolve(pos[0] if pos else None)
+    if not base:
+        print('no matching run', file=sys.stderr); return 1
+    if steer is not None:
+        if not alive(base):
+            print('worker is not running; message not sent', file=sys.stderr); return 1
+        with open(base + '.steer', 'a') as f:
+            f.write(steer.rstrip() + '\n')
+        print(f'queued for {os.path.basename(base)}: delivered after its next tool call')
+        return 0
+    summarize(base, ntail)
+    return 0
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
