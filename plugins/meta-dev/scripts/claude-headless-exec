@@ -75,7 +75,7 @@ declare -A BACKEND_LABEL
 
 BACKEND_BASE_URL[deep]="https://api.deepseek.com/anthropic"
 BACKEND_AUTH_KEY_ENV[deep]="DEEPSEEK_API_KEY"
-# DeepSeek: canonical Flash ID serves V4.1 Flash 1017 (verified 2026-10-30).
+# DeepSeek: canonical Flash ID serves V4.1 Flash 1214 (DeepSeek pricing page, 2026-12-20).
 # DeepSeek documents CLAUDE_CODE_EFFORT_LEVEL=max for Claude Code. API default
 # is high; xhigh also maps to high, so request max explicitly.
 BACKEND_OPUS_MODEL[deep]="deepseek-flash"
@@ -107,7 +107,7 @@ BACKEND_OPUS_MODEL[cheaper]="$CHEAPER_DEFAULT_ID"
 BACKEND_SONNET_MODEL[cheaper]="$CHEAPER_DEFAULT_ID"
 BACKEND_HAIKU_MODEL[cheaper]="$CHEAPER_DEFAULT_ID"
 BACKEND_SUBAGENT_MODEL[cheaper]="$CHEAPER_DEFAULT_ID"
-BACKEND_EFFORT[cheaper]="max"
+BACKEND_EFFORT[cheaper]="high"   # max over-thinks on 1214 (3.5-8.6k thinking chars/msg, 2026-12-20)
 BACKEND_LABEL[cheaper]="Cheaper-Inference"
 
 BACKEND_BASE_URL[glm]="https://api.z.ai/api/anthropic"   # real upstream; worker talks to the local beta-strip proxy (see GLM_PROXY block below)
@@ -445,6 +445,15 @@ fi
 # ── Readonly override ───────────────────────────────────────────────────
 PERMISSION_MODE="bypassPermissions"
 READONLY_FLAGS=()
+# DeepSeek-family write workers: the available tool set IS the brief's tools.
+# Without --tools the CLI loads every ambient MCP server (200+ tools measured
+# 2026-12-20), Task and Cron; the worker then wanders. Empty strict MCP config.
+if [[ "$READONLY" != "true" && ( "$BACKEND" == "deep" || "$BACKEND" == "cheaper" ) ]]; then
+    READONLY_FLAGS=(
+        --tools "$TOOLS"
+        --strict-mcp-config --mcp-config '{"mcpServers":{}}'
+    )
+fi
 if [[ "$READONLY" == "true" ]]; then
     # --allowedTools is an auto-approval rule, not the available tool set.
     # Remove arbitrary execution and delegation at the CLI surface itself.
@@ -613,7 +622,7 @@ def cmd(name):
     return {"type": "command", "command": f'bash "{hooks_dir}/{name}"', "timeout": 10}
 settings = {
     "hooks": {
-        "PreToolUse":  [{"matcher": "Bash",              "hooks": [cmd("worker-git-guard.sh")]}],
+        "PreToolUse":  [{"matcher": "Bash",              "hooks": [cmd("worker-git-guard.sh"), cmd("worker-scan-guard.sh")]}],
         "PostToolUse": [{"matcher": "Edit|Write|MultiEdit", "hooks": [cmd("worker-manifest-record.sh")]},
                         {"matcher": "*", "hooks": [cmd("worker-steer.sh")]}],
     }
@@ -716,8 +725,12 @@ fi
 
 # DeepSeek and the Cheaper Inference catalog must not inherit MAX_THINKING_TOKENS=0,
 # which disables thinking.
+# Bound every shell call: with Bash timeouts equal to the session wall, one
+# recursive grep on a slow mount ran 38+ min while tool_progress heartbeats kept
+# the stall watchdog quiet (2026-12-20). Longest legitimate call seen: 514 s.
 if [[ "$BACKEND" == "deep" || "$BACKEND" == "cheaper" ]]; then
     ENV_UNSET+=(-u MAX_THINKING_TOKENS)
+    ENV_VARS+=("BASH_DEFAULT_TIMEOUT_MS=180000" "BASH_MAX_TIMEOUT_MS=600000")
 fi
 
 # Thinking/reasoning effort — resolved per-backend above (see BACKEND_EFFORT)

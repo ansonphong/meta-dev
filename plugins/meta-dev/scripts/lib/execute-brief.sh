@@ -24,12 +24,22 @@ Commit-on-red. Never "run /loop-gap" as a Claude slash; follow a skill path if n
 === END BRIEF ===
 EOF
             ;;
-        deep)
+        deep|cheaper)
             cat <<'EOF'
 === BACKEND BRIEF: DeepSeek ===
-You are Claude Code on DeepSeek. Use only procedures available in this host.
-Stay within the assigned task or slice and its acceptance criteria.
-Critical-breakage tests only — do not over-test. Do not wander the repo.
+You are Claude Code on DeepSeek. The task below is COMPLETE and AUTHORITATIVE.
+Trust it: its files, symbols, rules and Verify command are all you need.
+- Do not read plans, proofs, design docs or other briefs, and never search for
+  "more context". A named symbol that does not exist yet is yours to create.
+- Read the named files (and a direct caller when needed). Search only with
+  `git grep -n 'PATTERN' -- <dir>` or `rg -n 'PATTERN' <dir>` inside the repo;
+  recursive grep, find without -maxdepth and ls -R are blocked.
+- Make your first edit within 10 minutes. When a detail is unclear, pick the
+  reading most consistent with the brief, note it in your report, and go on.
+  Report BLOCKED only when no reasonable reading exists.
+- Follow instructions literally: exact files, names, tests and Verify command.
+- Messages marked "MESSAGE FROM THE CONDUCTOR" are binding; follow them at once.
+- Stage exact paths and commit before returning, even when Verify is red.
 === END BRIEF ===
 EOF
             ;;
@@ -118,6 +128,18 @@ md_brief_wrap_prompt() {
     local block
     block="$(md_brief_for_backend "$backend")"
     [[ -z "$block" ]] && return 0
+    if [[ "$backend" == "deep" || "$backend" == "cheaper" ]]; then
+        # Short form: the charter read and its abstractions cost DeepSeek turns
+        # and invite side-reading (measured 2026-12-20). Its binding parts are inline.
+        PROMPT="${block}
+
+Task intent and permissions are binding: read-only work never edits or commits.
+Never push. Own ordinary repairs. Keep per-outcome verification.
+Self-check the whole task, including required callers and fixtures, before success.
+
+${PROMPT}"
+        return 0
+    fi
     PROMPT="${block}
 
 Task intent and permissions are binding: read-only work never edits or commits.

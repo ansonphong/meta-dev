@@ -15,7 +15,7 @@ Same brief, budget, readonly, commit, and report rules as `/deepseek-exec`. This
 - `--model` takes that short name or an exact catalog id. A new model is a new row. A separate slash command is optional.
 - `--flash`, `--pro`, `--vision`, and `--tier` are official DeepSeek flags and are refused here.
 - The main model and the three background slots all use the selected id.
-- Effort defaults to max. A stub check does not prove later-turn reasoning replay on this provider.
+- Effort defaults to high: at max the 1214 serving over-thinks (measured 2026-12-20). Use it to prototype, not for builds. A stub check does not prove later-turn reasoning replay on this provider.
 
 ```bash
 ${PLUGIN_ROOT}/scripts/claude-headless-exec \

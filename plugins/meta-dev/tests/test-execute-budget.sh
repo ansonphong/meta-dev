@@ -194,6 +194,8 @@ for BACKEND in grok deep codex opus sonnet fable glm agy cursor; do
     case "$PROMPT" in
         *"references/execute-charter.md"*"ordinary repairs"*"whole task"*"durability"*)
             ok "$BACKEND carries completion ownership and acceptance contract" ;;
+        *"COMPLETE and AUTHORITATIVE"*"commit before returning, even when Verify is red"*"ordinary repairs"*"whole task"*)
+            [[ "$BACKEND" == "deep" ]] && ok "$BACKEND carries short inline completion contract" || bad "$BACKEND got the DeepSeek short form" ;;
         *) bad "$BACKEND lost completion ownership or acceptance contract" ;;
     esac
 done

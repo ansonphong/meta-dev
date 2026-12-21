@@ -226,6 +226,11 @@ md_resolve_budget() {
     timeout_ms="$(md_budget_timeout_ms "$resolved")"
     suggested_effort="$(md_budget_effort "$resolved")"
 
+    # DeepSeek turns are cheap and small: successful 2026-12-20 runs used 26-70
+    # CLI turns, so the generic caps cut them mid-task. The wall still bounds them.
+    if [[ "${BACKEND:-}" == "deep" || "${BACKEND:-}" == "cheaper" ]] && (( turns < 150 )); then
+        turns=150
+    fi
     if [[ "${MAX_TURNS_EXPLICIT:-0}" != "1" && "${MAX_TURNS_EXPLICIT:-false}" != "true" ]]; then
         MAX_TURNS="$turns"
     fi

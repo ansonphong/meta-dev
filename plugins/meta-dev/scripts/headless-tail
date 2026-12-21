@@ -42,6 +42,7 @@ def summarize(base, ntail):
     model = None
     calls, edits, result, last_think, last_text = [], [], None, '', ''
     first_edit = None
+    done_ids, progress = set(), {}
     for line in open(raw, errors='replace'):
         try:
             e = json.loads(line)
@@ -52,6 +53,12 @@ def summarize(base, ntail):
             model = e['model']
         elif t == 'result':
             result = e
+        elif t == 'tool_progress':
+            progress[e.get('parent_tool_use_id')] = e
+        elif t == 'user':
+            for c in e.get('message', {}).get('content', []) if isinstance(e.get('message', {}).get('content'), list) else []:
+                if c.get('type') == 'tool_result':
+                    done_ids.add(c.get('tool_use_id'))
         elif t == 'assistant':
             msgs += 1
             for c in e['message'].get('content', []):
@@ -78,6 +85,11 @@ def summarize(base, ntail):
         print(f'pace {((now if not result else os.path.getmtime(raw))-start)/msgs:.0f}s per message')
     if edits:
         print('edited: ' + ', '.join(sorted({os.path.basename(p) for p in edits})))
+    for tid, p in progress.items():
+        if tid not in done_ids and not result:
+            secs = p.get('elapsed_time_seconds', 0)
+            flag = '  <-- STUCK? over 180 s' if secs > 180 else ''
+            print(f"IN FLIGHT: {p.get('tool_name')} '{p.get('description', '')}' {secs}s+{flag}")
     print('-- last tool calls --')
     for m, name, arg in calls[-ntail:]:
         print(f'  #{m:<4}{name:<6}{arg}')

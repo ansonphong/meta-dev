@@ -44,7 +44,7 @@ import sys
 root = Path(sys.argv[1])
 required = {
     "commands/deepseek-exec.md": [
-        "default deepseek-flash (V4.1 Flash 1017)",
+        "default deepseek-flash (V4.1 Flash 1214)",
         "**Default model: `deepseek-flash`; default reasoning: `max`.**",
         "Flash-first",
         "Conductor judgment",
@@ -70,7 +70,7 @@ required = {
         'settings["alwaysThinkingEnabled"] = True',
     ],
     "workflow-skills/headless-dispatch/SKILL.md": [
-        "`deepseek-flash` (V4.1 Flash 1017, Max reasoning by default; `--pro` → `deepseek-v4-pro`; `--vision` → same multimodal Flash)",
+        "`deepseek-flash` (V4.1 Flash 1214, Max reasoning by default; `--pro` → `deepseek-v4-pro`; `--vision` → same multimodal Flash)",
     ],
 }
 forbidden = {

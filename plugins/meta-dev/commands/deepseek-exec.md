@@ -1,7 +1,7 @@
 ---
 name: deepseek-exec
 argument-hint: <task description> [--repo <name>] [--readonly] [--flash] [--pro] [--vision] [--tier <flash|pro|vision>] [--effort low|high|max] [--budget auto|low|medium|high] [--model <model>]  # --repo names from .meta-dev/repos.json
-description: Execute a task via headless DeepSeek Claude Code — default deepseek-flash (V4.1 Flash 1017) with Max reasoning; --pro selects V4 Pro; Flash supports images
+description: Execute a task via headless DeepSeek Claude Code — default deepseek-flash (V4.1 Flash 1214) with Max reasoning; --pro selects V4 Pro; Flash supports images
 ---
 
 # /deepseek-exec — DeepSeek Headless Execution
@@ -12,7 +12,7 @@ Spawn a headless Claude Code worker on the **DeepSeek** backend to execute a tas
 
 Uses `scripts/claude-headless-exec --backend deep` under the hood. The official route stays `https://api.deepseek.com/anthropic` with model `deepseek-flash`.
 
-**Default model: `deepseek-flash`; default reasoning: `max`.** The canonical API ID serves **DeepSeek-V4.1-Flash-1017** (verified 2026-10-30). It supports text and images with a **1M** context window. `--pro` selects the separate `deepseek-v4-pro` (V4 Pro 0813), which does not support vision. `--vision` remains a compatibility flag for the same multimodal Flash model. Legacy API IDs `deepseek-v4-flash` and `deepseek-v4-flash-vision-exp` are accepted by DeepSeek as aliases to Flash 1017; prefer `deepseek-flash` for new calls.
+**Default model: `deepseek-flash`; default reasoning: `max`.** The canonical API ID serves **DeepSeek-V4.1-Flash-1214** (DeepSeek pricing page, 2026-12-20). It supports text and images with a **1M** context window. `--pro` selects the separate `deepseek-v4-pro` (V4 Pro 0813), which does not support vision. `--vision` remains a compatibility flag for the same multimodal Flash model. Legacy API IDs `deepseek-v4-flash` and `deepseek-v4-flash-vision-exp` are accepted by DeepSeek as aliases to the current Flash; prefer `deepseek-flash` for new calls.
 
 **Max is explicit, not the provider default.** The runner sets `CLAUDE_CODE_EFFORT_LEVEL=max` and `alwaysThinkingEnabled: true` in the worker settings, and removes inherited `MAX_THINKING_TOKENS` so a value of `0` cannot disable thinking. Explicit `--effort low|high|max` overrides the default. `--budget` bounds turns and wall time without lowering DeepSeek effort. DeepSeek's API default is **high**; `medium` and `xhigh` map to **high**, while `max` maps to **max**. Asking for “think harder” in the prompt does not configure effort.
 
@@ -39,11 +39,51 @@ Describe outcomes and boundaries first. Supply a design when already decided or 
 
 The conductor inspects the actual change against the whole objective and obtains the required independent review. A focused passing check is evidence for its covered behavior, not acceptance of the whole task; retain and report uncovered requirements.
 
+## Make it fast: brief, watch, poke (measured 2026-12-20)
+
+Today's slow runs were not slow thinking. About 40% of DeepSeek wall time went to
+`grep -r`, `find` and `git log -S` on slow mounts. The worker wandered there
+because briefs pointed it at plans and proofs. Model time was 27% of wall.
+
+**Runner guards (automatic for `deep` and `cheaper`):**
+- Shell calls time out at 3 min by default, 10 min max.
+- `worker-scan-guard.sh` denies unbounded scans and names `git grep` and `rg` instead.
+- The worker gets only its brief's tools: no ambient MCP servers, no Task.
+- The turn cap is 150; the wall still bounds the run.
+- The brief wrapper says the brief is complete, bans plan and proof reading, and
+  requires a first edit within 10 minutes.
+
+**Brief template.** Use one repo and one behavior per worker:
+
+```
+Implement <one behavior> in <repo root>. Edit only: <2-6 paths>.
+At <file:symbol/line>, change <current> to <expected>. Keep <invariant>.
+Spec (pasted, not a path): <the 20-60 plan lines that matter>.
+New symbols you create: <names>. Example: <input -> output>.
+Verify: <one focused command>. Commit exact paths: git -C <root> commit --only -m "..." -- <paths>.
+Report: files, commit, Verify output, choices made, anything not done.
+```
+
+Never write "read the plan" or point at a proof folder. Split anything that spans
+several repos or layers into separate workers.
+
+**Watch and poke.**
+- `scripts/headless-tail [run]` prints state, pace, edits and the last tool calls.
+  It also prints an `IN FLIGHT` line for a shell call running over 180 s.
+- `scripts/headless-tail --list` lists recent runs.
+- `scripts/headless-tail <run> --steer "Stop reading. Edit keys.py now."` delivers a
+  binding message after the worker's next tool call. It cannot interrupt a call
+  already running; the shell timeout handles that.
+
+**Defaults that stay:** `deep` / `deepseek-flash` at max effort (Fable and Astra
+agreed, 2026-12-20). Use `cheaper` only to prototype, not for builds: its 1214
+serving over-thinks at max, at 3.5-8.6k thinking characters per message.
+
 ## Flash vs Pro — pick the model
 
 | | **Flash** (`deepseek-flash`) — **default** | **Pro** (`deepseek-v4-pro`) |
 |--|----------------------------------------|---------------------------|
-| Version | V4.1 Flash 1017 | V4 Pro 0813 |
+| Version | V4.1 Flash 1214 | V4 Pro 0813 |
 | Context | 1M | 1M |
 | Images | JPEG, PNG, GIF, WebP | Not supported |
 | Default effort | Max | Max |
@@ -54,7 +94,7 @@ The conductor inspects the actual change against the whole objective and obtains
 Report the selected model **and effort** before dispatch. For example:
 
 ```bash
-# default = Flash 1017 + Max reasoning
+# default = Flash + Max reasoning
 claude-headless-exec --backend deep --repo app -- "Hard multi-step agentic refactor"
 
 # explicit Pro + Max reasoning

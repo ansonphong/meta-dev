@@ -96,7 +96,7 @@ model, key = sys.argv[4], sys.argv[5]
 assert capture["model"] == model, capture
 assert capture["base"] == "https://api.cheaperinference.com", capture
 assert capture["token_match"] is True, capture
-assert capture["effort"] == "max", capture
+assert capture["effort"] == "high", capture
 assert capture["thinking"] is True, capture
 assert capture["thinking_tokens"] is None, capture
 assert capture["nested"] == [model] * 4, capture
