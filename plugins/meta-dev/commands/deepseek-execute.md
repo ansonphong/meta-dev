@@ -124,6 +124,7 @@ recover. Stop that run and rebrief it narrower, or rerun with `--api`.
 | Cost shown as $0.2+ for a tiny task | Claude Code bills unknown models at Opus rates | trust the `Cost` line (price table), not the CLI estimate |
 | Max effort over-thinks | slower, no accuracy gain on the bench | default high; `--effort max` only for hard reasoning |
 | Worker killed early | host tool timeout shorter than the run | background it; never set a short host timeout |
+| Run dies with `syntax error` or `command not found` in the runner, empty transcript | the runner script was edited or updated while it ran (bash reads scripts as it goes) | fixed in 1.5.45: runners parse in full first; runs started on older versions still break if the file is rewritten in place |
 
 **Real cost.** Claude Code prices DeepSeek tokens at Anthropic rates, about 20x
 too high. The run summary's `Cost` line, the result file's `cost_usd` and

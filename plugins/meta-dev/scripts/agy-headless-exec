@@ -38,6 +38,8 @@
 # ============================================================================
 
 set -euo pipefail
+{ # Edit-safe: bash parses this whole block before running it, so editing or
+  # updating this file cannot corrupt a run in progress (2026-12-21 incident).
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/plugin-root.sh
@@ -353,3 +355,4 @@ echo "════════════════════════�
 echo "OUTPUT_FILE=$OUTPUT_FILE"
 
 exit $EXIT_CODE
+}
