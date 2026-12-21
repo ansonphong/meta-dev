@@ -3,3 +3,4 @@
 # --model accepts the short name or the exact catalog id.
 # short	catalog_id	note
 1214	deepseek-v4.1-flash-1214	DeepSeek V4.1 Flash 1214 on the Messages API
+1214-fast	deepseek-v4.1-flash-1214-fast	DeepSeek V4.1 Flash 1214, fast serving (~750 tok/s, ~11x price)
