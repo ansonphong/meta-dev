@@ -1,16 +1,45 @@
 ---
-name: deepseek-exec
-argument-hint: <task description> [--repo <name>] [--readonly] [--flash] [--pro] [--vision] [--tier <flash|pro|vision>] [--effort low|high|max] [--budget auto|low|medium|high] [--model <model>]  # --repo names from .meta-dev/repos.json
-description: Execute a task via headless DeepSeek Claude Code — default deepseek-flash (V4.1 Flash 1214) with high reasoning (max for hard tasks); --pro selects V4 Pro; Flash supports images
+name: deepseek-execute
+argument-hint: <task description> [--cheaper|--api] [--repo <name>] [--readonly] [--flash] [--pro] [--vision] [--tier <flash|pro|vision>] [--effort low|high|max] [--budget auto|low|medium|high] [--model <model>]  # --repo names from .meta-dev/repos.json
+description: Execute a task via headless DeepSeek Claude Code — one command for both providers. Default Cheaper Inference (V4.1 Flash 1214, ~7x cheaper); --api switches to the official DeepSeek API (about 2x faster; --pro, images). High reasoning, max for hard tasks
 ---
 
-# /deepseek-exec — DeepSeek Headless Execution
+# /deepseek-execute — DeepSeek Headless Execution
 
 > Check `meta_dev.ladder.paused` in the merged settings before dispatch. A configured pause blocks this backend; the plugin ships no account-specific quota restriction.
 
 Spawn a headless Claude Code worker on the **DeepSeek** backend to execute a task, then report the results back. The worker runs independently — you stay on your current backend for orchestration while DeepSeek does the work.
 
-Uses `scripts/claude-headless-exec --backend deep` under the hood. The official route stays `https://api.deepseek.com/anthropic` with model `deepseek-flash`.
+Uses `scripts/claude-headless-exec --backend deepseek` under the hood.
+
+## Provider switch
+
+One command, two providers. Same model family, brief, guards, budget and report.
+
+| Switch | Provider | Runner backend | Model |
+|---|---|---|---|
+| default | setting `meta_dev.execute.deepseek_provider` (ships `cheaper`) | `deepseek` | see below |
+| `--cheaper` | Cheaper Inference, `https://api.cheaperinference.com` | `cheaper` | `deepseek-v4.1-flash-1214` |
+| `--api` | official DeepSeek, `https://api.deepseek.com/anthropic` | `deep` | `deepseek-flash` |
+
+**Pick the provider.** Same model, same accuracy on the bench; they differ in cost and speed.
+
+| | `--cheaper` (default) | `--api` |
+|---|---|---|
+| Cost | about 7x cheaper (Cheaper's live prices run about 86% under DeepSeek list); no peak-hour surcharge | DeepSeek list price; 2x during weekday peak hours (01–04, 06–10 UTC) |
+| Speed | about 2x slower (bench: 213 s vs 97 s for six tasks); slower first response | fastest |
+| Models | Flash 1214 only (`--model 1214-fast` is faster but costs more than the API) | Flash 1214, Pro (`--pro`), images (`--vision`) |
+| Reach for it | small one-repo slices, sweeps, lookups, many workers in parallel, nobody waiting | bigger or trickier slices, anything someone is waiting on, Pro or images |
+
+Cheaper Inference is a reseller: no public reliability record, and its prices change (read live from its `/v1/models`). If a cheaper run stalls or errors, rerun with `--api` rather than retrying the same provider.
+
+- `--flash`, `--pro`, `--vision` and `--tier` exist only on the official API, so they imply `--api`.
+- Change the default per project in `plans/_dashboard/settings.json` (`"execute": {"deepseek_provider": "api"}`) or per shell with `META_DEEPSEEK_PROVIDER=api|cheaper`.
+- Cheaper models live in `references/cheaper-models.tsv`; the first row is the default (`1214` → `deepseek-v4.1-flash-1214`). With `--cheaper`, `--model` takes that short name or an exact catalog id, for example `--model 1214-fast`. A new model is a new row.
+- Keys: `DEEPSEEK_API_KEY` for the API and `CHEAPER_INFERENCE_API_KEY` for Cheaper, both Windows user variables. WSL reads the Windows user value when the process does not already have it. Never paste them into chat, the repo or a shell profile.
+- The runner prints `[INFO] DeepSeek provider: <backend>`; report it with the model and effort.
+
+The rest of this page describes the official API's models; Cheaper serves the same Flash 1214 weights.
 
 **Default model: `deepseek-flash`; default reasoning: `high`.** The canonical API ID serves **DeepSeek-V4.1-Flash-1214** (DeepSeek pricing page, 2026-12-20). It supports text and images with a **1M** context window. `--pro` selects the separate `deepseek-v4-pro` (V4 Pro 0813), which does not support vision. `--vision` remains a compatibility flag for the same multimodal Flash model. Legacy API IDs `deepseek-v4-flash` and `deepseek-v4-flash-vision-exp` are accepted by DeepSeek as aliases to the current Flash; prefer `deepseek-flash` for new calls.
 
@@ -91,10 +120,10 @@ Cheaper 1214 about $0.0012 (86% off list, no peak hours), Cheaper 1214-fast abou
 
 | Setup | Use for | 6-task time | 6-task cost |
 |---|---|---|---|
-| `cheaper` 1214, high (default) | small one-repo slices, sweeps, lookups; run in parallel with `deep` | 213 s | $0.007 |
-| `deep`, high (default) | bigger or trickier slices | 97 s | $0.047 |
-| `deep --effort max` | hard reasoning (subtle math, cross-module design) | 132 s | $0.055 |
-| `cheaper --model 1214-fast` | only when someone is waiting on the result | 89 s | $0.077 |
+| `--cheaper` 1214, high (default) | small one-repo slices, sweeps, lookups; run several in parallel | 213 s | $0.007 |
+| `--api`, high | bigger or trickier slices; when speed matters | 97 s | $0.047 |
+| `--api --effort max` | hard reasoning (subtle math, cross-module design) | 132 s | $0.055 |
+| `--cheaper --model 1214-fast` | only when someone is waiting on the result | 89 s | $0.077 |
 
 Correctness did not differ between providers. The bench tasks were small and well
 briefed; brief quality and the scan guard matter more than the provider. Harness and
@@ -107,15 +136,18 @@ briefs: re-run them before changing these defaults.
 | Version | V4.1 Flash 1214 | V4 Pro 0813 |
 | Context | 1M | 1M |
 | Images | JPEG, PNG, GIF, WebP | Not supported |
-| Default effort | Max | Max |
+| Default effort | High | High |
 | Flag | default / `--flash` / `--vision` | `--pro` |
 
-**Flash-first. Conductor judgment:** use Flash for text and visual work. Use Pro when explicitly requested; do not assume its name means it outperforms the newer Flash. `--flash`, `--pro`, and `--vision` remain exclusive; `--tier flash|pro|vision` is equivalent. A user `--model` overrides tier selection, and an explicit `--effort` overrides Max. Nested worker slots default to multimodal Flash with the same process-wide effort setting.
+**Flash-first. Conductor judgment:** use Flash for text and visual work. Use Pro when explicitly requested; do not assume its name means it outperforms the newer Flash. `--flash`, `--pro`, and `--vision` remain exclusive; `--tier flash|pro|vision` is equivalent. A user `--model` overrides tier selection, and an explicit `--effort` overrides High. Nested worker slots default to multimodal Flash with the same process-wide effort setting.
 
 Report the selected model **and effort** before dispatch. For example:
 
 ```bash
-# default = Flash + high reasoning
+# default provider (cheaper unless the setting says api) + high reasoning
+claude-headless-exec --backend deepseek --repo app -- "Small one-repo slice"
+
+# official API, Flash + high reasoning
 claude-headless-exec --backend deep --repo app -- "Bounded multi-file slice"
 
 # hard reasoning
@@ -157,6 +189,7 @@ When the task runs tests, **focus-scope, always.** Run only the named test file/
 The user's input is: `$ARGUMENTS`
 
 Parse these optional flags:
+- `--cheaper` / `--api` — provider switch (see Provider switch). Neither: `--backend deepseek`, which follows the setting.
 - `--repo <name>` — target repo (default: auto-detect from cwd; names from .meta-dev/repos.json)
 - `--readonly` — expose only Read,Glob,Grep (no shell, writes, delegation, MCP, or skills)
 - `--claim <plan-dir>` — **concurrency safety (shared tree):** claim this plan directory before dispatch. The wrapper ABORTS if another live session holds an overlapping scope, and auto-releases on exit. Use whenever the worker edits `plans/**`. (`--claim-warn` warns instead of aborting.) See `references/execute-charter.md` → Concurrency Safety.
@@ -176,7 +209,7 @@ If no task description is provided, ask the user what task to execute.
 ## Step 2: Confirm the Plan
 
 Summarize what will be executed:
-- **Backend/model/effort:** DeepSeek (`deepseek-flash`, **high** by default); report explicit model/tier and effort overrides.
+- **Provider/model/effort:** the provider (`cheaper` by default, `deep` for `--api` or official-only flags), model and effort (**high** by default); report explicit overrides.
 - **Repo:** (detected or specified)
 - **Task:** (the task description)
 - **Mode:** read-only or read-write
@@ -195,9 +228,9 @@ Run the headless worker. Always background it — these jobs routinely take 30�
 - Waiting on the job: `timeout_ms` ≥ 1800000 (30 min) or poll until exit. `timeout_ms: 300000` is a 5-minute cut-off.
 
 ```bash
-# Build the command (defaults: deepseek-flash + high effort)
+# BACKEND: cheaper for --cheaper, deep for --api, otherwise deepseek (setting decides)
 ${PLUGIN_ROOT}/scripts/claude-headless-exec \
-  --backend deep \
+  --backend "$BACKEND" \
   --repo <repo> \
   ${FLASH:+--flash} \
   ${PRO:+--pro} \
@@ -239,4 +272,4 @@ When execution completes:
 - The headless worker runs with the tools specified (default: Read,Write,Edit,Bash,Grep,Glob)
 - `--readonly` restricts to Read,Glob,Grep — use for audits/reviews
 - For authorized edits, the worker commits only its scoped files; read-only work creates no commit.
-- DeepSeek API key is the Windows user variable `DEEPSEEK_API_KEY`. WSL reads that Windows user value when the process does not already have it. Do not paste it into chat, the repo, or a shell profile.
+- Keys: see Provider switch. Never paste them anywhere.

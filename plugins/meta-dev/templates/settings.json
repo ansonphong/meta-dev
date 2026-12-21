@@ -337,6 +337,7 @@
       }
     },
     "execute": {
+      "deepseek_provider": "cheaper",
       "test_policy": "critical-only",
       "risk_keywords": {
         "schema_drift": [],

@@ -1,5 +1,0 @@
-interface:
-  display_name: "Deepseek Exec Cheaper"
-  short_description: "Use the deepseek-exec-cheaper workflow in Codex"
-policy:
-  allow_implicit_invocation: false

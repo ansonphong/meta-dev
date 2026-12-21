@@ -212,7 +212,7 @@ fi
 
 if grep -q -- '--budget' "$PLUGIN_ROOT/commands/meta-execute.md" \
     && grep -q -- '--budget' "$PLUGIN_ROOT/commands/grok-execute.md" \
-    && grep -q -- '--budget' "$PLUGIN_ROOT/commands/deepseek-exec.md" \
+    && grep -q -- '--budget' "$PLUGIN_ROOT/commands/deepseek-execute.md" \
     && grep -q -- '--budget' "$PLUGIN_ROOT/commands/codex-execute.md" \
     && grep -q -- '--budget' "$PLUGIN_ROOT/commands/antigravity-execute.md" \
     && grep -q -- '--budget' "$PLUGIN_ROOT/commands/cursor-execute.md"; then

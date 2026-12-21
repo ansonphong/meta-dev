@@ -4,7 +4,7 @@
 #                        specified backend (deepseek, glm, sonnet, opus, fable).
 #
 # Usage:
-#   claude-headless-exec --backend deep|cheaper|glm|sonnet|opus|fable [options] -- <prompt>
+#   claude-headless-exec --backend deepseek|deep|cheaper|glm|sonnet|opus|fable [options] -- <prompt>
 #
 # Options:
 #   --backend deep|glm      Required. Backend to use.
@@ -199,7 +199,8 @@ show_help() {
 ╚══════════════════════════════════════════════════════════════════════════╝
 
 Usage:
-  claude-headless-exec --backend deep|cheaper|glm|sonnet|opus|fable [options] -- <prompt>
+  claude-headless-exec --backend deepseek|deep|cheaper|glm|sonnet|opus|fable [options] -- <prompt>
+  (deepseek = cheaper or deep, from setting meta_dev.execute.deepseek_provider; default cheaper)
 
 Required:
   --backend <name>           Backend to execute on:
@@ -217,7 +218,7 @@ Options:
   --vision                  DeepSeek-only: force deepseek-flash (same as --flash)
                             (multimodal; JPEG/PNG/GIF/WebP. Exclusive vs --flash/--pro)
   --effort <level>          Thinking effort: low|medium|high|xhigh|max
-                            (per-backend default: sonnet/opus/fable=high, glm=high, deep=max, cheaper=max)
+                            (per-backend default: sonnet/opus/fable=high, glm=high, deep=high, cheaper=high)
   --budget auto|low|medium|high
                             Depth cap (default auto → medium at the runner).
                             Turns/wall/don't-wander rules. NOT --effort and
@@ -382,6 +383,22 @@ while [[ $# -gt 0 ]]; do
 done
 
 # ── Validate ────────────────────────────────────────────────────────────
+# `deepseek` picks the provider: official-API-only flags force `deep`; otherwise
+# META_DEEPSEEK_PROVIDER, then setting meta_dev.execute.deepseek_provider, then cheaper.
+if [[ "$BACKEND" == "deepseek" ]]; then
+    if [[ -n "$TIER" || $FLASH_FLAG -eq 1 || $PRO_FLAG -eq 1 || $VISION_FLAG -eq 1 ]]; then
+        _ds_provider="api"
+    else
+        _ds_provider="${META_DEEPSEEK_PROVIDER:-$(bash "$SCRIPT_DIR/config-get.sh" meta_dev.execute.deepseek_provider 2>/dev/null || true)}"
+    fi
+    case "${_ds_provider:-cheaper}" in
+        api|deep) BACKEND="deep" ;;
+        cheaper)  BACKEND="cheaper" ;;
+        *) echo "[ERROR] Unknown DeepSeek provider '$_ds_provider'. Use 'cheaper' or 'api'." >&2; exit 1 ;;
+    esac
+    echo "[INFO] DeepSeek provider: $BACKEND" >&2
+fi
+
 if [[ -z "$BACKEND" ]]; then
     echo "[ERROR] --backend is required. Use 'deep', 'cheaper', 'glm', 'sonnet', 'opus', or 'fable'." >&2
     echo "        Run with --help for usage." >&2

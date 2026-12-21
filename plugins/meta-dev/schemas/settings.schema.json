@@ -1421,6 +1421,12 @@
         "execute": {
           "type": "object",
           "properties": {
+            "deepseek_provider": {
+              "type": "string",
+              "description": "Where /deepseek-execute runs when no --api or --cheaper switch is given: 'cheaper' (Cheaper Inference, about 7x cheaper, same accuracy on the 2026-12-21 bench) or 'api' (the official DeepSeek API, about 2x faster). --flash/--pro/--vision/--tier always use the API.",
+              "enum": ["cheaper", "api"],
+              "default": "cheaper"
+            },
             "test_policy": {
               "type": "string",
               "description": "How aggressively planner + execute generate written tests. 'critical-only' (default): write tests for critical-breakage tasks (data corruption, auth/crypto verify, payment/value transfer, DB migration, serialization round-trip, cross-service API contract); other tasks retain focused behavioral acceptance evidence without mandatory new tests. A broad build or grep match is not task acceptance; human verification remains an unresolved human gate until performed. 'tdd-all': every task gets a failing-test-first TDD cycle. 'none': never auto-generate tests, but focused verification remains required. The canonical project AGENTS.md testing policy further refines the task contract.",
