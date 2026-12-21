@@ -621,6 +621,9 @@ if [[ -z "$OUTPUT_FILE" ]]; then
     TIMESTAMP=$(date +%Y%m%d-%H%M%S)
     OUTPUT_FILE="/tmp/claude-headless-${BACKEND}-${TIMESTAMP}-$$.json"
 fi
+[[ "$OUTPUT_FILE" = /* ]] || OUTPUT_FILE="$PWD/$OUTPUT_FILE"
+# Run index: lets headless-tail list, watch and steer runs with any output name.
+printf '%s\t%s\n' "$$" "$OUTPUT_FILE" >> /tmp/claude-headless-index.tsv 2>/dev/null || true
 
 # ── Worker guard + manifest hooks (concurrency safety) ───────────────────
 # The headless worker is a SEPARATE `claude -p` process — it does NOT inherit
