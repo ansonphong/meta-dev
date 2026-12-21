@@ -80,6 +80,10 @@ run the script directly:
 | `/deepseek-execute`   | `deepseek` (→ `cheaper` by default; `--api` or `--pro`/`--vision`/`--tier` → `deep`; setting `meta_dev.execute.deepseek_provider`) | cheaper: `deepseek-v4.1-flash-1214` (`--model 1214-fast` etc. from `references/cheaper-models.tsv`); api: `deepseek-flash` V4.1 Flash 1214, `--pro` → `deepseek-v4-pro`. High reasoning, `--effort max` for hard tasks | selected by user or configured eligible pool |
 | `/glm-execute`    | `glm`    | `glm-5.2`         | selected by user or configured eligible pool |
 
+Before any DeepSeek dispatch, read `commands/deepseek-execute.md` → "Pick the provider" and
+"Make it fast": the brief template, `scripts/headless-tail` (watch and `--steer`) and the
+pitfalls table. Skipping them is how DeepSeek runs stalled for 30+ minutes.
+
 Resolve backend eligibility and pauses from the JSON cascade. No account-specific
 quota restriction ships in the plugin. Resolve the actual executor and risk with
 `scripts/workflow-policy.py` before assigning task or slice ownership. Preserve

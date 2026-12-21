@@ -109,6 +109,22 @@ several repos or layers into separate workers.
   binding message after the worker's next tool call. It cannot interrupt a call
   already running; the shell timeout handles that.
 
+**Check early, not at the end.** Run `headless-tail` about 3 minutes after launch and
+again about 10 minutes in. No edit after 10 minutes, or an `IN FLIGHT` call over
+3 minutes, means steer it now; a run that has not edited after 20 minutes will not
+recover. Stop that run and rebrief it narrower, or rerun with `--api`.
+
+**Pitfalls we hit (2026-12-20), and the fix for each:**
+| Symptom | Cause | Fix |
+|---|---|---|
+| 30–47 min, no edits | `grep -r`/`find`/`git log -S` on slow mounts, hung in the kernel | scan guard + `git grep`/`rg`; one repo per brief |
+| Worker reads plans and proofs "for context" | brief pointed at them | paste the 20–60 spec lines; never name a plan path |
+| Long silences that look like thinking | a hung shell call, hidden by progress heartbeats | 3-min shell timeout; `headless-tail` `IN FLIGHT` line |
+| Slow every call, odd "invoke skills first" behaviour | your own plugins and hooks loaded into the worker | isolated by default; `META_WORKER_AMBIENT=1` only to run a slash command |
+| Cost shown as $0.2+ for a tiny task | Claude Code bills unknown models at Opus rates | trust the `Cost` line (price table), not the CLI estimate |
+| Max effort over-thinks | slower, no accuracy gain on the bench | default high; `--effort max` only for hard reasoning |
+| Worker killed early | host tool timeout shorter than the run | background it; never set a short host timeout |
+
 **Real cost.** Claude Code prices DeepSeek tokens at Anthropic rates, about 20x
 too high. The run summary's `Cost` line, the result file's `cost_usd` and
 `headless-tail` use `references/backend-prices.tsv` (DeepSeek peak and off-peak
