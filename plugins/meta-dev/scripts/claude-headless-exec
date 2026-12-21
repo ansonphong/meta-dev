@@ -30,7 +30,7 @@
 #   claude-headless-exec --backend deep --flash -- "Rename getCwd across the project"
 #
 # Backend defaults:
-#   deep   → deepseek-flash (V4.1 Flash 1017; text + images), effort max
+#   deep   → deepseek-flash (V4.1 Flash 1214; text + images), effort high
 #            --pro → deepseek-v4-pro; --vision is a Flash compatibility flag
 #   cheaper → first row of references/cheaper-models.tsv (DeepSeek V4.1 Flash 1214),
 #            effort max. --model <short|catalog id>. No --flash/--pro/--vision.
@@ -82,7 +82,7 @@ BACKEND_OPUS_MODEL[deep]="deepseek-flash"
 BACKEND_SONNET_MODEL[deep]="deepseek-flash"
 BACKEND_HAIKU_MODEL[deep]="deepseek-flash"
 BACKEND_SUBAGENT_MODEL[deep]="deepseek-flash"
-BACKEND_EFFORT[deep]="max"
+BACKEND_EFFORT[deep]="high"   # high beat max on 2026-12-21 bench: 24/24 correct, 26% faster, 14% cheaper; --effort max for hard tasks
 BACKEND_LABEL[deep]="DeepSeek"
 
 # Cheaper Inference: one Anthropic-compatible host, many catalog ids.
@@ -251,10 +251,10 @@ auto-reset, instead of idling out the full wall-clock cap):
   -h, --help                Show this help
 
 Backend defaults (model · effort):
-  deep   → deepseek-flash           (DeepSeek API · V4.1 Flash 1214 · effort max)
+  deep   → deepseek-flash           (DeepSeek API · V4.1 Flash 1214 · effort high)
            --pro / --tier pro → deepseek-v4-pro
            --vision / --tier vision → deepseek-flash (text + images)
-  cheaper → deepseek-v4.1-flash-1214 (Cheaper Inference · catalog default · effort max)
+  cheaper → deepseek-v4.1-flash-1214 (Cheaper Inference · catalog default · effort high)
            --model <short|id> from references/cheaper-models.tsv
   glm    → glm-5.2                    (Z.AI API · effort high · via local beta-strip proxy)
   sonnet → claude-sonnet-5-5        (Anthropic · ambient login · effort high)

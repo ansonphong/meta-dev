@@ -36,7 +36,7 @@ STUB
 chmod +x "$PROOF_DIR/bin/claude"
 export PATH="$PROOF_DIR/bin:$PATH"
 
-echo "=== Deep-execute: Flash 1017 + Max reasoning contract ==="
+echo "=== Deep-execute: Flash + high reasoning contract ==="
 if DETAIL="$(python3 - "$PLUGIN_ROOT" <<'PY'
 from pathlib import Path
 import sys
@@ -45,7 +45,7 @@ root = Path(sys.argv[1])
 required = {
     "commands/deepseek-exec.md": [
         "default deepseek-flash (V4.1 Flash 1214)",
-        "**Default model: `deepseek-flash`; default reasoning: `max`.**",
+        "**Default model: `deepseek-flash`; default reasoning: `high`.**",
         "Flash-first",
         "Conductor judgment",
         "--flash",
@@ -65,12 +65,12 @@ required = {
         "FLASH_FLAG",
         "VISION_FLAG",
         'MODEL="deepseek-flash"',
-        'BACKEND_EFFORT[deep]="max"',
+        'BACKEND_EFFORT[deep]="high"',
         'MODEL="deepseek-v4-pro"',
         'settings["alwaysThinkingEnabled"] = True',
     ],
     "workflow-skills/headless-dispatch/SKILL.md": [
-        "`deepseek-flash` (V4.1 Flash 1214, Max reasoning by default; `--pro` → `deepseek-v4-pro`; `--vision` → same multimodal Flash)",
+        "`deepseek-flash` (V4.1 Flash 1214, high reasoning by default, `--effort max` for hard tasks; `--pro` → `deepseek-v4-pro`; `--vision` → same multimodal Flash)",
     ],
 }
 forbidden = {
@@ -128,10 +128,10 @@ if HELP="$("$PLUGIN_ROOT/scripts/claude-headless-exec" --help 2>&1)"; then
   else
     bad "help lists --vision"
   fi
-  if echo "$HELP" | grep -q 'effort max'; then
-    ok "help names max effort default"
+  if echo "$HELP" | grep -q 'effort high'; then
+    ok "help names high effort default"
   else
-    bad "help names max effort default"
+    bad "help names high effort default"
   fi
 else
   bad "claude-headless-exec --help"
@@ -177,14 +177,14 @@ PY
   else bad "$name launch environment/settings (see $PROOF_DIR)"
   fi
 }
-run_case default deepseek-flash max
-run_case low-budget deepseek-flash max --budget low
+run_case default deepseek-flash high
+run_case low-budget deepseek-flash high --budget low
 run_case explicit-max deepseek-flash max --effort max
 run_case explicit-high deepseek-flash high --effort high
 run_case explicit-low deepseek-flash low --effort low --budget high
-run_case pro deepseek-v4-pro max --pro
-run_case vision deepseek-flash max --vision
-run_case exact-model deepseek-v4-flash max --vision --model deepseek-v4-flash
+run_case pro deepseek-v4-pro high --pro
+run_case vision deepseek-flash high --vision
+run_case exact-model deepseek-v4-flash high --vision --model deepseek-v4-flash
 
 echo "Proof artifacts retained: $PROOF_DIR"
 

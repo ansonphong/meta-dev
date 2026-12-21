@@ -1,7 +1,7 @@
 ---
 name: deepseek-exec-cheaper
 argument-hint: <task> [--repo <name>] [--readonly] [--model <short-or-id>] [--effort low|high|max] [--budget auto|low|medium|high]
-description: Prototype Claude Code on Cheaper Inference. Default model is deepseek-v4.1-flash-1214. Add models in references/cheaper-models.tsv.
+description: DeepSeek on Cheaper Inference — about 7x cheaper than the DeepSeek API, same accuracy; for small one-repo slices in parallel with deepseek-exec. Default model is deepseek-v4.1-flash-1214. Add models in references/cheaper-models.tsv.
 ---
 
 # /deepseek-exec-cheaper
@@ -15,7 +15,7 @@ Same brief, budget, readonly, commit, and report rules as `/deepseek-exec`. This
 - `--model` takes that short name or an exact catalog id. A new model is a new row. A separate slash command is optional.
 - `--flash`, `--pro`, `--vision`, and `--tier` are official DeepSeek flags and are refused here.
 - The main model and the three background slots all use the selected id.
-- Effort defaults to high: at max the 1214 serving over-thinks (measured 2026-12-20). Use it to prototype, not for builds. A stub check does not prove later-turn reasoning replay on this provider.
+- Effort defaults to high: at max the 1214 serving over-thinks (measured 2026-12-20). Routing: small one-repo slices, sweeps and lookups, in parallel with `/deepseek-exec` (bench 2026-12-21: 6/6 correct, about 7x cheaper, about 1.6x slower; see the routing table there). `--model 1214-fast` only when someone is waiting. A stub check does not prove later-turn reasoning replay on this provider.
 
 ```bash
 ${PLUGIN_ROOT}/scripts/claude-headless-exec \

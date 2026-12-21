@@ -1,7 +1,7 @@
 ---
 name: deepseek-exec
 argument-hint: <task description> [--repo <name>] [--readonly] [--flash] [--pro] [--vision] [--tier <flash|pro|vision>] [--effort low|high|max] [--budget auto|low|medium|high] [--model <model>]  # --repo names from .meta-dev/repos.json
-description: Execute a task via headless DeepSeek Claude Code — default deepseek-flash (V4.1 Flash 1214) with Max reasoning; --pro selects V4 Pro; Flash supports images
+description: Execute a task via headless DeepSeek Claude Code — default deepseek-flash (V4.1 Flash 1214) with high reasoning (max for hard tasks); --pro selects V4 Pro; Flash supports images
 ---
 
 # /deepseek-exec — DeepSeek Headless Execution
@@ -12,9 +12,9 @@ Spawn a headless Claude Code worker on the **DeepSeek** backend to execute a tas
 
 Uses `scripts/claude-headless-exec --backend deep` under the hood. The official route stays `https://api.deepseek.com/anthropic` with model `deepseek-flash`.
 
-**Default model: `deepseek-flash`; default reasoning: `max`.** The canonical API ID serves **DeepSeek-V4.1-Flash-1214** (DeepSeek pricing page, 2026-12-20). It supports text and images with a **1M** context window. `--pro` selects the separate `deepseek-v4-pro` (V4 Pro 0813), which does not support vision. `--vision` remains a compatibility flag for the same multimodal Flash model. Legacy API IDs `deepseek-v4-flash` and `deepseek-v4-flash-vision-exp` are accepted by DeepSeek as aliases to the current Flash; prefer `deepseek-flash` for new calls.
+**Default model: `deepseek-flash`; default reasoning: `high`.** The canonical API ID serves **DeepSeek-V4.1-Flash-1214** (DeepSeek pricing page, 2026-12-20). It supports text and images with a **1M** context window. `--pro` selects the separate `deepseek-v4-pro` (V4 Pro 0813), which does not support vision. `--vision` remains a compatibility flag for the same multimodal Flash model. Legacy API IDs `deepseek-v4-flash` and `deepseek-v4-flash-vision-exp` are accepted by DeepSeek as aliases to the current Flash; prefer `deepseek-flash` for new calls.
 
-**Max is explicit, not the provider default.** The runner sets `CLAUDE_CODE_EFFORT_LEVEL=max` and `alwaysThinkingEnabled: true` in the worker settings, and removes inherited `MAX_THINKING_TOKENS` so a value of `0` cannot disable thinking. Explicit `--effort low|high|max` overrides the default. `--budget` bounds turns and wall time without lowering DeepSeek effort. DeepSeek's API default is **high**; `medium` and `xhigh` map to **high**, while `max` maps to **max**. Asking for “think harder” in the prompt does not configure effort.
+**Effort is explicit.** The runner sets `CLAUDE_CODE_EFFORT_LEVEL=high` (pass `--effort max` for hard reasoning; DeepSeek's guide documents `CLAUDE_CODE_EFFORT_LEVEL=max`) and `alwaysThinkingEnabled: true` in the worker settings, and removes inherited `MAX_THINKING_TOKENS` so a value of `0` cannot disable thinking. Explicit `--effort low|high|max` overrides the default. `--budget` bounds turns and wall time without lowering DeepSeek effort. DeepSeek's API default is **high**; `medium` and `xhigh` map to **high**, while `max` maps to **max**. Asking for “think harder” in the prompt does not configure effort.
 
 **Evidence and limits.** [DeepSeek's Claude Code guide](https://api-docs.deepseek.com/quick_start/agent_integrations/claude_code/) documents `CLAUDE_CODE_EFFORT_LEVEL=max`. The [Anthropic API guide](https://api-docs.deepseek.com/guides/anthropic_api/) supports `thinking: {"type": "enabled"}` and `output_config: {"effort": "max"}`; `thinking.budget_tokens` is ignored. See the [effort mapping](https://api-docs.deepseek.com/guides/thinking_mode/) and [current model IDs](https://api-docs.deepseek.com/quick_start/pricing/). The focused stub test checks the child environment/settings; only a captured outgoing request proves what an installed Claude Code version sends. Never label a stub check as a live API verification or promise answer quality.
 
@@ -87,9 +87,18 @@ rates; Cheaper Inference's dynamic prices from its `/v1/models`). Update that ta
 prices change. Measured 2026-12-21 on six small tasks: main API about $0.008 per task,
 Cheaper 1214 about $0.0012 (86% off list, no peak hours), Cheaper 1214-fast about $0.013.
 
-**Defaults that stay:** `deep` / `deepseek-flash` at max effort (Fable and Astra
-agreed, 2026-12-20). Use `cheaper` only to prototype, not for builds: its 1214
-serving over-thinks at max, at 3.5-8.6k thinking characters per message.
+**Routing (bench 2026-12-21: 6 tasks x 4 setups, 24/24 passed every hidden check).**
+
+| Setup | Use for | 6-task time | 6-task cost |
+|---|---|---|---|
+| `cheaper` 1214, high (default) | small one-repo slices, sweeps, lookups; run in parallel with `deep` | 213 s | $0.007 |
+| `deep`, high (default) | bigger or trickier slices | 97 s | $0.047 |
+| `deep --effort max` | hard reasoning (subtle math, cross-module design) | 132 s | $0.055 |
+| `cheaper --model 1214-fast` | only when someone is waiting on the result | 89 s | $0.077 |
+
+Correctness did not differ between providers. The bench tasks were small and well
+briefed; brief quality and the scan guard matter more than the provider. Harness and
+briefs: re-run them before changing these defaults.
 
 ## Flash vs Pro — pick the model
 
@@ -106,10 +115,13 @@ serving over-thinks at max, at 3.5-8.6k thinking characters per message.
 Report the selected model **and effort** before dispatch. For example:
 
 ```bash
-# default = Flash + Max reasoning
-claude-headless-exec --backend deep --repo app -- "Hard multi-step agentic refactor"
+# default = Flash + high reasoning
+claude-headless-exec --backend deep --repo app -- "Bounded multi-file slice"
 
-# explicit Pro + Max reasoning
+# hard reasoning
+claude-headless-exec --backend deep --effort max --repo app -- "Hard multi-step agentic refactor"
+
+# explicit Pro
 claude-headless-exec --backend deep --pro --repo app -- "Use the Pro model ID"
 
 # explicit lower effort when requested
@@ -153,7 +165,7 @@ Parse these optional flags:
 - `--vision` — compatibility alias of `--tier vision`, selecting the same multimodal `deepseek-flash`. No separate vision model is needed.
 - `--tier <flash|pro|vision>` — default **flash**; `--model` takes precedence.
 - `--model <model>` — exact API model ID override; forwarded unchanged. Prefer `deepseek-flash` or `deepseek-v4-pro`; DeepSeek also accepts the legacy Flash aliases above.
-- `--effort <low|high|max>` — reasoning effort, default **max**. The shared runner also accepts `medium` / `xhigh`, but DeepSeek maps both to **high**. An explicit override is binding.
+- `--effort <low|high|max>` — reasoning effort, default **high**; use **max** for hard reasoning. The shared runner also accepts `medium` / `xhigh`, but DeepSeek maps both to **high**. An explicit override is binding.
 - `--budget auto|low|medium|high` — depth cap (default `auto`). Classify the actual task; use focused bounds and configured capability policy. See `references/execute-budget.md`.
 - `--max-turns <n>` — cap agent turns (default: from `--budget`)
 
@@ -164,7 +176,7 @@ If no task description is provided, ask the user what task to execute.
 ## Step 2: Confirm the Plan
 
 Summarize what will be executed:
-- **Backend/model/effort:** DeepSeek (`deepseek-flash`, **max** by default); report explicit model/tier and effort overrides.
+- **Backend/model/effort:** DeepSeek (`deepseek-flash`, **high** by default); report explicit model/tier and effort overrides.
 - **Repo:** (detected or specified)
 - **Task:** (the task description)
 - **Mode:** read-only or read-write
@@ -183,7 +195,7 @@ Run the headless worker. Always background it — these jobs routinely take 30�
 - Waiting on the job: `timeout_ms` ≥ 1800000 (30 min) or poll until exit. `timeout_ms: 300000` is a 5-minute cut-off.
 
 ```bash
-# Build the command (defaults: deepseek-flash + max effort)
+# Build the command (defaults: deepseek-flash + high effort)
 ${PLUGIN_ROOT}/scripts/claude-headless-exec \
   --backend deep \
   --repo <repo> \

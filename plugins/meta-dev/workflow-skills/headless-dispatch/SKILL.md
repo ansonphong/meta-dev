@@ -77,7 +77,7 @@ run the script directly:
 | `/fable-execute`  | `fable`  | `claude-fable-5-2` (default; `--model` forwards any Fable id, including `claude-fable-5` and `claude-fable-5-1`) | explicit user authorization |
 | `/opus-execute`   | `opus`   | `claude-opus-5-5` (default; `--model` forwards any Opus id) | bounded implementation slice or independent review |
 | `/sonnet-execute` | `sonnet` | `claude-sonnet-5` | bounded implementation or review |
-| `/deepseek-exec`   | `deep`   | `deepseek-flash` (V4.1 Flash 1214, Max reasoning by default; `--pro` → `deepseek-v4-pro`; `--vision` → same multimodal Flash) | selected by user or configured eligible pool |
+| `/deepseek-exec`   | `deep`   | `deepseek-flash` (V4.1 Flash 1214, high reasoning by default, `--effort max` for hard tasks; `--pro` → `deepseek-v4-pro`; `--vision` → same multimodal Flash) | selected by user or configured eligible pool |
 | `/deepseek-exec-cheaper` | `cheaper` | `deepseek-v4.1-flash-1214` (catalog default; `--model` selects another row in `references/cheaper-models.tsv`) | explicit only; not the automatic DeepSeek route |
 | `/glm-execute`    | `glm`    | `glm-5.2`         | selected by user or configured eligible pool |
 
