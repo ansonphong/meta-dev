@@ -83,8 +83,9 @@ several repos or layers into separate workers.
 **Real cost.** Claude Code prices DeepSeek tokens at Anthropic rates, about 20x
 too high. The run summary's `Cost` line, the result file's `cost_usd` and
 `headless-tail` use `references/backend-prices.tsv` (DeepSeek peak and off-peak
-rates). Update that table when DeepSeek changes prices. A typical small task costs
-about $0.005-0.01.
+rates; Cheaper Inference's dynamic prices from its `/v1/models`). Update that table when
+prices change. Measured 2026-12-21 on six small tasks: main API about $0.008 per task,
+Cheaper 1214 about $0.0012 (86% off list, no peak hours), Cheaper 1214-fast about $0.013.
 
 **Defaults that stay:** `deep` / `deepseek-flash` at max effort (Fable and Astra
 agreed, 2026-12-20). Use `cheaper` only to prototype, not for builds: its 1214

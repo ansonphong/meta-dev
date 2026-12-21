@@ -4,8 +4,12 @@
 # USD per 1M tokens at PEAK rates. offpeak = multiplier outside peak_utc.
 # peak_utc: weekday (Mon-Fri) UTC hour ranges, comma separated; empty = no peak.
 # A model id missing here falls back to the CLI's own figure, marked unverified.
+# Cheaper Inference prices are dynamic (re-quoted every few hours): refresh from its /v1/models pricing.
 # model_id	cache_hit	cache_miss	output	offpeak	peak_utc	source
 deepseek-flash	0.006	0.3	1.2	0.5	1-4,6-10	api-docs.deepseek.com/quick_start/pricing 2026-12-20 (V4.1 Flash 1214)
 deepseek-v4-flash	0.006	0.3	1.2	0.5	1-4,6-10	legacy alias, billed as Flash (same page)
 deepseek-v4-flash-vision-exp	0.006	0.3	1.2	0.5	1-4,6-10	legacy alias, billed as Flash (same page)
 deepseek-v4-pro	0.044	1.32	3.96	0.5	1-4,6-10	api-docs.deepseek.com/quick_start/pricing 2026-12-20 (V4 Pro 0813)
+deepseek-v4.1-flash-1214	0.0008166	0.04083	0.16332	1		cheaperinference /v1/models 2026-12-21 (dynamic price, ~86% off list; re-check)
+deepseek-v4.1-flash-1214-fast	0.0099	0.495	1.98	1		cheaperinference /v1/models 2026-12-21
+deepseek-v4.1-flash-1214-ultrafast	0.0156	0.78	3.12	1		cheaperinference /v1/models 2026-12-21

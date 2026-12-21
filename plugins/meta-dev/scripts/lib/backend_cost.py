@@ -41,7 +41,9 @@ def _factor(p, when):
     when = when or _dt.datetime.now(_dt.timezone.utc)
     when = when.astimezone(_dt.timezone.utc)
     peak = when.weekday() < 5 and any(a <= when.hour < b for a, b in p['peak'])
-    return (1.0, 'peak') if peak or not p['peak'] else (p['offpeak'], 'off-peak')
+    if not p['peak']:
+        return 1.0, 'list'
+    return (1.0, 'peak') if peak else (p['offpeak'], 'off-peak')
 
 
 def _price(model, inp, hit, out, when):
