@@ -251,7 +251,7 @@ auto-reset, instead of idling out the full wall-clock cap):
   -h, --help                Show this help
 
 Backend defaults (model · effort):
-  deep   → deepseek-flash           (DeepSeek API · V4.1 Flash 1017 · effort max)
+  deep   → deepseek-flash           (DeepSeek API · V4.1 Flash 1214 · effort max)
            --pro / --tier pro → deepseek-v4-pro
            --vision / --tier vision → deepseek-flash (text + images)
   cheaper → deepseek-v4.1-flash-1214 (Cheaper Inference · catalog default · effort max)
@@ -453,6 +453,13 @@ if [[ "$READONLY" != "true" && ( "$BACKEND" == "deep" || "$BACKEND" == "cheaper"
         --tools "$TOOLS"
         --strict-mcp-config --mcp-config '{"mcpServers":{}}'
     )
+    # Load only this worker's --settings (guards, steer). Ambient user/project
+    # plugins otherwise inject "invoke skills first" prompts at SessionStart,
+    # run ~5 hooks per shell call and a slow Stop hook (measured 2026-12-20).
+    # META_WORKER_AMBIENT=1 keeps them (e.g. a brief that runs a slash command).
+    if [[ "${META_WORKER_AMBIENT:-0}" != "1" ]]; then
+        READONLY_FLAGS+=(--setting-sources "")
+    fi
 fi
 if [[ "$READONLY" == "true" ]]; then
     # --allowedTools is an auto-approval rule, not the available tool set.
@@ -827,7 +834,7 @@ md_brief_wrap_prompt
 #     caller explicitly set STALL_SECS; timeout(1) at TIMEOUT_S still backstops.
 STREAM_FLAGS=()
 if [[ "$OUTPUT_FORMAT" == "stream-json" ]]; then
-    STREAM_FLAGS+=(--verbose)
+    STREAM_FLAGS+=(--verbose --include-hook-events)   # hook events show guard denials and steer delivery in the trace
 elif [[ "$STALL_SECS_EXPLICIT" != "1" ]]; then
     STALL_SECS=0
 fi
@@ -925,6 +932,8 @@ echo "  Backend   : $BACKEND_LABEL ($MODEL)"
 echo "  Exit code : $EXIT_CODE"
 echo "  is_error  : $IS_ERROR"
 echo "  Elapsed   : ${ELAPSED}s"
+COST_LINE=$(python3 -c "import json,sys; sys.path.insert(0,sys.argv[2]); import backend_cost as b; d=json.load(open(sys.argv[1])); print(b.fmt(d.get('cost_usd')), '(' + str(d.get('cost_basis')) + ')')" "$OUTPUT_FILE" "$SCRIPT_DIR/lib" 2>/dev/null || true)
+[[ -n "$COST_LINE" ]] && echo "  Cost      : $COST_LINE"
 [[ "${STALL_RESETS:-0}" -gt 0 ]] && echo "  Stalls    : ${STALL_RESETS} auto-reset(s)$([[ "${STALL_HALTED:-false}" == "true" ]] && echo " → HALTED (paused for review)")"
 echo "  Result    : $OUTPUT_FILE   (clean JSON — result/is_error/turns)"
 MANIFEST_COUNT=$([ -s "$MANIFEST_FILE" ] && wc -l < "$MANIFEST_FILE" | tr -d ' ' || echo 0)

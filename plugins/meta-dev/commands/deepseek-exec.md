@@ -22,7 +22,7 @@ Uses `scripts/claude-headless-exec --backend deep` under the hood. The official 
 
 **The worker is a full Claude Code instance — it is not limited to code execution.** Its "task" can be any prompt (research, audit, summarize, refactor, investigate) **or an explicit meta-dev command to run internally** — `/meta-execute`, `/meta-planner`, `/loop-gap`, `/meta-eval`, `/sniff`, etc. Pair with `--readonly` for read-only ops (research/review/audit). This makes it a general worker for any waterfall stage, not just EXECUTE.
 
-**Harness:** this worker **is** Claude Code, so Claude slash commands work inside it. Interactive Grok and Codex hosts **also** have meta-dev (Grok skills/slash; Codex `$meta-dev:*`). A **headless** `/grok-execute` or `/codex-execute` worker is not Claude Code — brief those with a direct task (Codex: `--skill`/`--command`), not "run `/loop-gap`". Host loading and routing: `references/work-ladder.md` and `references/adaptive-workflow.md`.
+**Harness:** this worker **is** Claude Code, so Claude slash commands work inside it when launched with `META_WORKER_AMBIENT=1` (write workers load no ambient plugins by default). Interactive Grok and Codex hosts **also** have meta-dev (Grok skills/slash; Codex `$meta-dev:*`). A **headless** `/grok-execute` or `/codex-execute` worker is not Claude Code — brief those with a direct task (Codex: `--skill`/`--command`), not "run `/loop-gap`". Host loading and routing: `references/work-ladder.md` and `references/adaptive-workflow.md`.
 
 **Brief:** prepare a concise, task-proportional contract for the worker; the user need not write it. Reuse the shared brief in `references/execute-briefs.md` rather than duplicating project policy. Include:
 
@@ -49,6 +49,11 @@ because briefs pointed it at plans and proofs. Model time was 27% of wall.
 - Shell calls time out at 3 min by default, 10 min max.
 - `worker-scan-guard.sh` denies unbounded scans and names `git grep` and `rg` instead.
 - The worker gets only its brief's tools: no ambient MCP servers, no Task.
+- It loads only its own guard and steer hooks, not your user or project plugins
+  (those injected "invoke skills first" prompts, ran ~5 hooks per shell call and
+  a slow Stop hook). Set `META_WORKER_AMBIENT=1` when a brief must run a slash command.
+- Hook events are in the trace (`--include-hook-events`), so `headless-tail`
+  can show scan-guard denials and steer delivery.
 - The turn cap is 150; the wall still bounds the run.
 - The brief wrapper says the brief is complete, bans plan and proof reading, and
   requires a first edit within 10 minutes.
@@ -74,6 +79,12 @@ several repos or layers into separate workers.
 - `scripts/headless-tail <run> --steer "Stop reading. Edit keys.py now."` delivers a
   binding message after the worker's next tool call. It cannot interrupt a call
   already running; the shell timeout handles that.
+
+**Real cost.** Claude Code prices DeepSeek tokens at Anthropic rates, about 20x
+too high. The run summary's `Cost` line, the result file's `cost_usd` and
+`headless-tail` use `references/backend-prices.tsv` (DeepSeek peak and off-peak
+rates). Update that table when DeepSeek changes prices. A typical small task costs
+about $0.005-0.01.
 
 **Defaults that stay:** `deep` / `deepseek-flash` at max effort (Fable and Astra
 agreed, 2026-12-20). Use `cheaper` only to prototype, not for builds: its 1214

@@ -14,8 +14,10 @@ Writes a compact object {is_error, subtype, num_turns, duration_ms,
 session_id, result} to argv[2], and echoes the result text to stdout (which the
 shell captures for its summary). Exit non-zero if unparseable.
 (total_cost_usd is intentionally omitted — the CLI prices non-Anthropic tokens at
-Anthropic rates, so it's meaningless.)
+Anthropic rates. cost_usd/cost_basis come from references/backend-prices.tsv via
+backend_cost.py; cost_usd is null when the model is unpriced.)
 """
+import os
 import sys
 import json
 import re
@@ -96,6 +98,12 @@ def main():
         "session_id": r.get("session_id"),
         "result": result_text,
     }
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import backend_cost
+        clean["cost_usd"], clean["cost_basis"] = backend_cost.run_cost(r)
+    except Exception as exc:  # pricing must never break result delivery
+        clean["cost_usd"], clean["cost_basis"] = None, f"pricing failed: {exc}"
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(clean, f, indent=2, ensure_ascii=False)
 

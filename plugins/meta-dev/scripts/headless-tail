@@ -11,7 +11,9 @@ Usage:
 Reads <OUTPUT_FILE>.raw (stream-json), .manifest.jsonl (edited paths) and the
 worker-settings file mtime (start time). Read-only except --steer.
 """
-import glob, json, os, sys, time
+import datetime, glob, json, os, sys, time
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), 'lib'))
+import backend_cost
 
 def runs():
     return sorted(glob.glob('/tmp/claude-headless-*.json.raw'), key=os.path.getmtime, reverse=True)
@@ -42,7 +44,7 @@ def summarize(base, ntail):
     model = None
     calls, edits, result, last_think, last_text = [], [], None, '', ''
     first_edit = None
-    done_ids, progress = set(), {}
+    done_ids, progress, usage_by_msg = set(), {}, {}
     for line in open(raw, errors='replace'):
         try:
             e = json.loads(line)
@@ -61,6 +63,9 @@ def summarize(base, ntail):
                     done_ids.add(c.get('tool_use_id'))
         elif t == 'assistant':
             msgs += 1
+            mid = e['message'].get('id')
+            if mid and e['message'].get('usage'):
+                usage_by_msg[mid] = e['message']['usage']
             for c in e['message'].get('content', []):
                 ct = c.get('type')
                 if ct == 'thinking':
@@ -81,6 +86,10 @@ def summarize(base, ntail):
     print(f'elapsed {int((now-start)/60)}m | msgs {msgs} | tool calls {len(calls)} | '
           f'edits {len(edits)} (first at msg {first_edit}) | stream idle {int(idle)}s | '
           f'thinking {think//max(msgs,1)} chars/msg')
+    if not result and usage_by_msg:
+        usd, basis = backend_cost.input_cost(model, usage_by_msg.values())
+        if usd is not None:
+            print(f'cost so far {backend_cost.fmt(usd)} input only ({basis}); output is priced at the end')
     if msgs:
         print(f'pace {((now if not result else os.path.getmtime(raw))-start)/msgs:.0f}s per message')
     if edits:
@@ -97,8 +106,9 @@ def summarize(base, ntail):
         print('-- latest thinking (tail) --')
         print('  ' + ' '.join(last_think.split())[-400:])
     if result:
+        usd, basis = backend_cost.run_cost(result, datetime.datetime.fromtimestamp(os.path.getmtime(raw), datetime.timezone.utc))
         print(f"-- result: {result.get('subtype')} turns={result.get('num_turns')} "
-              f"cost=${result.get('total_cost_usd')} --")
+              f"cost {backend_cost.fmt(usd)} ({basis}) --")
         print('  ' + ' '.join(str(result.get('result', '')).split())[:600])
     elif last_text:
         print('-- latest text --\n  ' + ' '.join(last_text.split())[:300])
