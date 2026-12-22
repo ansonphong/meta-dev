@@ -1,7 +1,7 @@
 ---
 name: meta-init
 description: Bootstrap meta-dev harness in a project — create plans/ structure, copy templates, configure .gitignore and AGENTS-first host adapters
-argument-hint: [--auto | --dry-run]
+argument-hint: "[--auto | --dry-run]"
 allowed-tools: [Read, Write, Edit, Bash(bash:*), Bash(python3:*), Bash(git:*)]
 model: opus
 ---

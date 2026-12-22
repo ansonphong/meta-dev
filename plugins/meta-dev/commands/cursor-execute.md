@@ -1,7 +1,7 @@
 ---
 name: cursor-execute
 argument-hint: "<task description> [--repo <name>] [--readonly] [--composer|--grok [4.5|4.6|4.7] [effort]|--opus|--sol|--sonnet|--luna|--fable|--codex] [--model <id>] [--context 256k|500k] [--effort <level>] [--fast] [--budget auto|low|medium|high]  # --repo names from .meta-dev/repos.json"
-description: "Run a bounded direct task with headless Cursor Agent (cursor-agent --print). Default Cursor Models pool (Composer 2.5 / Cursor Grok 4.6). Named-only. --grok 4.7 uses grok-4.7-<effort>. Brief a DIRECT task, never a Claude slash."
+description: "Run a bounded direct task with headless Cursor Agent (cursor-agent --print). Default Cursor Models pool (Composer 2.5 / Cursor Grok 4.6). Named-only. --grok 4.7 uses grok-4.7-EFFORT. Brief a DIRECT task, never a Claude slash."
 ---
 
 # /cursor-execute — Cursor Agent Headless Execution

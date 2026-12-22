@@ -1,7 +1,7 @@
 ---
 name: meta-sweep
 description: Call sweep-agent + scripts — archive FINISHED plans (never by age) and wip-commit untracked files
-argument-hint: [--archive-only | --wip-only]
+argument-hint: "[--archive-only | --wip-only]"
 allowed-tools: [Read, Write, Bash, Glob, Grep, Agent]
 model: opus
 ---

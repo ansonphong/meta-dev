@@ -1,7 +1,7 @@
 ---
 name: meta-task-agent
 description: Coordinate bounded tasks until --end using available native workers and a shared capacity limit
-argument-hint: [<task> | --status | --end | --cancel TA-n] [--batch] [--readonly] [--serial]
+argument-hint: "[<task> | --status | --end | --cancel TA-n] [--batch] [--readonly] [--serial]"
 allowed-tools: [Read, Write, Edit, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdate]
 model: opus
 ---

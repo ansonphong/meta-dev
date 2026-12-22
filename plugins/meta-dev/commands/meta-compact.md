@@ -1,7 +1,7 @@
 ---
 name: meta-compact
 description: Forward-moving compaction — write a durable handoff at a clean seam so the post-compaction session resumes the exact next step instead of being left hanging. Does not run /compact; produces the handoff and hands the trigger back.
-argument-hint: [--check | --now]
+argument-hint: "[--check | --now]"
 allowed-tools: [Read, Write, Edit, Bash, Glob, Grep]
 model: opus
 ---

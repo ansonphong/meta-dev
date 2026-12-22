@@ -1,7 +1,7 @@
 ---
 name: housekeeping
 description: Post-completion housekeeping — one fresh agent per plan (saves context), then cross-cutting files, then commit+push. Scoped to current conversation by default; --all for full project sweep.
-argument-hint: [--all | --dry-run | --area status|plans|context|git]
+argument-hint: "[--all | --dry-run | --area status|plans|context|git]"
 allowed-tools: [Read, Write, Edit, Bash, Glob, Grep, Agent]
 model: opus
 ---
